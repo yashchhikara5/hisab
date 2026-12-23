@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
  <PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+ <ItemGroup><PackageReference Include="Dapper" Version="2.1.66" /><PackageReference Include="Npgsql" Version="9.0.3" /></ItemGroup>
  <ItemGroup><ProjectReference Include="../Hisab.Domain/Hisab.Domain.csproj" /></ItemGroup>
 </Project>

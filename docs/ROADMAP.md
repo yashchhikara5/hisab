@@ -4,7 +4,7 @@
 - [x] Streaming CSV parsers: Razorpay settlements, orders, generic bank statement
 - [x] PostgreSQL schema (17 tables) + indexes
 - [x] Demo seed generator with planted exceptions
-- [ ] Auth + workspaces + roles
+- [x] Auth + workspaces + roles (register/login, JWT, owner/finance/viewer, member management, last-owner guard)
 - [ ] Upload flow: pre-signed URL, hash dedupe, processing jobs with phase timings
 - [ ] Matching worker wired to SQS with lease lock
 - [ ] Exceptions inbox API + UI

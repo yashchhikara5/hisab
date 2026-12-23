@@ -30,10 +30,34 @@ C# / .NET 10, ASP.NET Core, PostgreSQL (money in integer paise), SQS workers wit
 ```bash
 docker compose up -d          # postgres + localstack (s3/sqs)
 python3 tools/seed/generate_demo.py --out samples
-dotnet run --project src/Hisab.Api
+dotnet run --project src/Hisab.Api    # http://localhost:5080, Swagger at /swagger
 dotnet run --project src/Hisab.Worker
 dotnet test
 ```
 
+Note: migrations in `db/migrations` run on first Postgres start. If your
+volume already exists, apply newer files manually, e.g.
+`psql -h localhost -U hisab -d hisab -f db/migrations/0002_auth_indexes.sql`.
+
+## Auth & workspaces
+Register creates your account and first workspace (you are its owner):
+
+```bash
+curl -X POST http://localhost:5080/api/auth/register -H 'Content-Type: application/json' \
+  -d '{"email":"you@example.com","password":"a-long-password","workspaceName":"Acme D2C"}'
+# -> { token, expiresAt, user, workspace }
+curl http://localhost:5080/api/auth/me -H "Authorization: Bearer <token>"
+curl http://localhost:5080/api/workspaces -H "Authorization: Bearer <token>"
+```
+
+Roles: `owner` (member management + everything), `finance` (upload, resolve
+exceptions), `viewer` (read-only). Membership and role are checked against
+the database on every request, so changes take effect immediately — see
+`docs/adr/0005-jwt-and-workspace-roles.md`. The dev JWT signing key lives in
+`appsettings.Development.json`; production must set `Jwt__Key` via environment.
+
 ## Status
-Scaffold: domain matching rules, streaming CSV parsers, schema, seed generator and tests are in place. API/worker wiring, auth, dashboard and demo deployment are next — see `docs/ROADMAP.md`.
+Auth + workspaces + roles are in, on top of the scaffold (domain matching
+rules, streaming CSV parsers, schema, seed generator, tests). Next: upload
+flow with hash dedupe, matching worker, exceptions inbox — see
+`docs/ROADMAP.md`.
