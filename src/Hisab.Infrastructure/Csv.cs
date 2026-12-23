@@ -38,6 +38,11 @@ public static class Csv
 
 public static class Parsers
 {
+    internal static DateTimeOffset ParseUtc(string value) =>
+        DateTimeOffset.Parse(value, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal
+            | System.Globalization.DateTimeStyles.AdjustToUniversal);
+
     /// Razorpay settlement report rows -> payments.
     public static async IAsyncEnumerable<Payment> RazorpaySettlementsAsync(
         Stream stream, [EnumeratorCancellation] CancellationToken ct = default)
@@ -46,7 +51,7 @@ public static class Parsers
             yield return new Payment("razorpay", r["payment_id"], r.GetValueOrDefault("order_id"),
                 Csv.Rupees(r, "amount"), Csv.Rupees(r, "fee"), Csv.Rupees(r, "gst"), Csv.Rupees(r, "tds"),
                 r.GetValueOrDefault("status", "captured"),
-                DateTimeOffset.Parse(r["created_at"], System.Globalization.CultureInfo.InvariantCulture));
+                ParseUtc(r["created_at"]));
     }
     public static async IAsyncEnumerable<Order> OrdersAsync(
         Stream stream, [EnumeratorCancellation] CancellationToken ct = default)
@@ -54,7 +59,7 @@ public static class Parsers
         await foreach (var r in Csv.ReadAsync(stream, ct))
             yield return new Order(r["order_id"], Csv.Rupees(r, "amount"),
                 r.GetValueOrDefault("status", "paid"),
-                DateTimeOffset.Parse(r["placed_at"], System.Globalization.CultureInfo.InvariantCulture));
+                ParseUtc(r["placed_at"]));
     }
     /// Generic bank statement with a saved column mapping (bank formats vary wildly).
     public static async IAsyncEnumerable<BankCredit> BankStatementAsync(
@@ -68,7 +73,7 @@ public static class Parsers
             yield return new BankCredit(Money.FromRupees(decimal.Parse(credit,
                     System.Globalization.CultureInfo.InvariantCulture)),
                 r.GetValueOrDefault(columnMap["utr"]), r[columnMap["narration"]],
-                DateTimeOffset.Parse(r[columnMap["date"]], System.Globalization.CultureInfo.InvariantCulture));
+                ParseUtc(r[columnMap["date"]]));
         }
     }
 }
