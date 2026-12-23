@@ -1,0 +1,18 @@
+# Roadmap
+## Weekend 1
+- [x] Domain: money (integer paise), matching rules, exception types
+- [x] Streaming CSV parsers: Razorpay settlements, orders, generic bank statement
+- [x] PostgreSQL schema (17 tables) + indexes
+- [x] Demo seed generator with planted exceptions
+- [ ] Auth + workspaces + roles
+- [ ] Upload flow: pre-signed URL, hash dedupe, processing jobs with phase timings
+- [ ] Matching worker wired to SQS with lease lock
+- [ ] Exceptions inbox API + UI
+## Weekend 2
+- [ ] Dashboard (matched % by value, exceptions by type/age, fee/GST/TDS totals)
+- [ ] Outbox alerts + delivery ledger + DLQ replay
+- [ ] Manual match/unmatch + audit trail
+- [ ] CSV/Excel export, Helm chart, demo deployment
+- [ ] Benchmarks (10k/100k/1M lines) + chaos tests in README
+## Later
+Gateway API sync (Razorpay first), Tally/Zoho export, Slack alerts, multi-currency.
