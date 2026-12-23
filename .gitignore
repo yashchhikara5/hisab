@@ -1,0 +1,6 @@
+bin/
+obj/
+*.user
+.env
+node_modules/
+dist/
