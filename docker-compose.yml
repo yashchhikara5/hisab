@@ -1,0 +1,10 @@
+services:
+  postgres:
+    image: postgres:16
+    environment: { POSTGRES_DB: hisab, POSTGRES_USER: hisab, POSTGRES_PASSWORD: hisab }
+    ports: ["5432:5432"]
+    volumes: ["./db/migrations:/docker-entrypoint-initdb.d:ro"]
+  localstack:
+    image: localstack/localstack:3
+    environment: { SERVICES: s3,sqs }
+    ports: ["4566:4566"]
