@@ -33,7 +33,7 @@ public sealed class ProcessingStore(string connectionString)
         await using var conn = Open();
         var rows = await conn.QueryAsync<SourceFileRecord>(new CommandDefinition(
             FileSelect + """
-             WHERE status = 'uploaded'
+              WHERE status = 'uploaded'
                 OR (status = 'processing' AND processing_started_at < now() - interval '10 minutes')
              ORDER BY created_at LIMIT @limit
              """, new { limit }, cancellationToken: ct));
