@@ -34,6 +34,8 @@ public interface IAuthStore
 
 public sealed class AuthStore(string connectionString) : IAuthStore
 {
+    static AuthStore() => DapperSetup.Ensure();
+
     private NpgsqlConnection Open() => new(connectionString);
 
     private const string WorkspaceSelect = """

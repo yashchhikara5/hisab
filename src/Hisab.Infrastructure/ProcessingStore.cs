@@ -13,6 +13,8 @@ public sealed record PaymentRow(Guid Id, Payment Payment);
 /// a worker killed mid-file can be retried without double-counting.
 public sealed class ProcessingStore(string connectionString)
 {
+    static ProcessingStore() => DapperSetup.Ensure();
+
     private NpgsqlConnection Open() => new(connectionString);
 
     private const string FileSelect = """

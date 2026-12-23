@@ -27,6 +27,8 @@ public interface ISourceFileStore
 
 public sealed class SourceFileStore(string connectionString) : ISourceFileStore
 {
+    static SourceFileStore() => DapperSetup.Ensure();
+
     private NpgsqlConnection Open() => new(connectionString);
 
     private const string Select = """
