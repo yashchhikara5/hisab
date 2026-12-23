@@ -72,7 +72,7 @@ public sealed class MatchingEngine(GatewayConfig config)
             BankCredit? hit = s.Utr is not null && byUtr.TryGetValue(s.Utr, out var c) ? c
                 : credits.FirstOrDefault(c => !used.Contains(c)
                     && (c.Amount - s.Amount).Abs().Paise <= config.TolerancePaise
-                    && Math.Abs(c.CreditedAt.Date.DayNumber - s.ExpectedDate.DayNumber) <= 5);
+                    && Math.Abs(DateOnly.FromDateTime(c.CreditedAt.Date).DayNumber - s.ExpectedDate.DayNumber) <= 5);
             if (hit is null)
             {
                 var late = today.DayNumber - s.ExpectedDate.DayNumber > config.SettlementLagDays + 2;
