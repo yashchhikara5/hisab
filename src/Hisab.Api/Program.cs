@@ -13,9 +13,8 @@ builder.Services.AddSingleton<IAuthStore>(_ => new AuthStore(connectionString));
 builder.Services.AddSingleton<ISourceFileStore>(_ => new SourceFileStore(connectionString));
 builder.Services.AddSingleton<JwtTokenService>();
 
-var storagePath = builder.Configuration["Storage:LocalPath"] ?? "data/files";
-if (!Path.IsPathRooted(storagePath))
-    storagePath = Path.Combine(builder.Environment.ContentRootPath, storagePath);
+var storagePath = StoragePath.Resolve(
+    builder.Configuration["Storage:LocalPath"], builder.Environment.ContentRootPath);
 builder.Services.AddSingleton<IFileStorage>(_ => new LocalFileStorage(storagePath));
 
 // Multipart cap matches the upload limit enforced while streaming to storage.

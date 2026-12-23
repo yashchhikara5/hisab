@@ -8,9 +8,8 @@ var builder = Host.CreateApplicationBuilder(args);
 
 var connectionString = builder.Configuration.GetConnectionString("Postgres")
     ?? "Host=localhost;Database=hisab;Username=hisab;Password=hisab";
-var storagePath = builder.Configuration["Storage:LocalPath"] ?? "../Hisab.Api/data/files";
-if (!Path.IsPathRooted(storagePath))
-    storagePath = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, storagePath));
+var storagePath = StoragePath.Resolve(
+    builder.Configuration["Storage:LocalPath"], builder.Environment.ContentRootPath);
 
 builder.Services.AddSingleton(new ProcessingStore(connectionString));
 builder.Services.AddSingleton<ILeaseLock>(_ => new PostgresLeaseLock(connectionString));
