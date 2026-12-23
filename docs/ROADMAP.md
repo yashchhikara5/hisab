@@ -5,7 +5,8 @@
 - [x] PostgreSQL schema (17 tables) + indexes
 - [x] Demo seed generator with planted exceptions
 - [x] Auth + workspaces + roles (register/login, JWT, owner/finance/viewer, member management, last-owner guard)
-- [ ] Upload flow: pre-signed URL, hash dedupe, processing jobs with phase timings
+- [x] Upload flow: streaming multipart, SHA-256 hash dedupe, hash-addressed storage, file.uploaded outbox event (pre-signed S3 URLs behind IFileStorage for production)
+- [ ] Processing jobs with phase timings (with matching worker)
 - [ ] Matching worker wired to SQS with lease lock
 - [ ] Exceptions inbox API + UI
 ## Weekend 2

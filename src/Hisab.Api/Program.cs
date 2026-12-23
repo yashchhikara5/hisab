@@ -10,7 +10,18 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("Postgres")
     ?? throw new InvalidOperationException("ConnectionStrings:Postgres is not configured.");
 builder.Services.AddSingleton<IAuthStore>(_ => new AuthStore(connectionString));
+builder.Services.AddSingleton<ISourceFileStore>(_ => new SourceFileStore(connectionString));
 builder.Services.AddSingleton<JwtTokenService>();
+
+var storagePath = builder.Configuration["Storage:LocalPath"] ?? "data/files";
+if (!Path.IsPathRooted(storagePath))
+    storagePath = Path.Combine(builder.Environment.ContentRootPath, storagePath);
+builder.Services.AddSingleton<IFileStorage>(_ => new LocalFileStorage(storagePath));
+
+// Multipart cap matches the upload limit enforced while streaming to storage.
+var maxUploadBytes = builder.Configuration.GetValue("Uploads:MaxBytes", 200_000_000L);
+builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options =>
+    options.MultipartBodyLengthLimit = maxUploadBytes);
 
 var jwt = new JwtTokenService(builder.Configuration);
 builder.Services
@@ -64,8 +75,9 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "hisab-api
 
 app.MapAuthEndpoints();
 app.MapWorkspaceEndpoints();
+app.MapFileEndpoints();
 
-// TODO weekend 1 (next slices): upload (hash dedupe), matching worker,
+// TODO weekend 1 (next slices): matching worker with lease lock,
 // exceptions inbox. See docs/ROADMAP.md.
 app.MapGet("/api/exceptions", () => Results.Ok(Array.Empty<object>()))
     .RequireAuthorization();

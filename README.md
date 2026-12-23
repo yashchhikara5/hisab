@@ -56,8 +56,31 @@ the database on every request, so changes take effect immediately — see
 `docs/adr/0005-jwt-and-workspace-roles.md`. The dev JWT signing key lives in
 `appsettings.Development.json`; production must set `Jwt__Key` via environment.
 
+## Uploads
+Owner/finance members upload CSVs per workspace; viewers are read-only.
+Files stream to hash-addressed storage (`data/files/{workspace}/{sha256}.csv`
+locally) and are deduplicated by content — re-uploading the same file
+returns the original record with `duplicate: true`, never a second copy
+(ADR 0006).
+
+```bash
+curl -X POST http://localhost:5080/api/workspaces/<workspaceId>/files \
+  -H "Authorization: Bearer <token>" \
+  -F file=@samples/razorpay_settlements.csv \
+  -F sourceType=gateway_settlement -F gateway=razorpay
+curl -X POST http://localhost:5080/api/workspaces/<workspaceId>/files \
+  -H "Authorization: Bearer <token>" \
+  -F file=@samples/orders.csv -F sourceType=orders
+curl http://localhost:5080/api/workspaces/<workspaceId>/files \
+  -H "Authorization: Bearer <token>"
+```
+
+`sourceType` is `gateway_settlement` (with `gateway`: razorpay, stripe,
+cashfree or payu), `bank_statement`, or `orders`. Uploads are capped at
+200 MB (`Uploads:MaxBytes`), enforced while streaming.
+
 ## Status
-Auth + workspaces + roles are in, on top of the scaffold (domain matching
-rules, streaming CSV parsers, schema, seed generator, tests). Next: upload
-flow with hash dedupe, matching worker, exceptions inbox — see
-`docs/ROADMAP.md`.
+Auth + workspaces + roles and the upload/dedupe flow are in, on top of the
+scaffold (domain matching rules, streaming CSV parsers, schema, seed
+generator, tests). Next: matching worker with lease lock, exceptions
+inbox — see `docs/ROADMAP.md`.

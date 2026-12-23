@@ -51,7 +51,7 @@ public static class WorkspaceEndpoints
         ws.MapPost("/{workspaceId:guid}/members", async (Guid workspaceId, AddMemberRequest req,
             HttpContext http, IAuthStore store, CancellationToken ct) =>
         {
-            var caller = await RequireOwnerAsync(store, workspaceId, http, ct);
+            var caller = await WorkspaceAccess.RequireOwnerAsync(store, workspaceId, http, ct);
             if (caller.Error is not null) return caller.Error;
             if (!Validation.IsEmail(req.Email))
                 return Results.Problem("A valid email is required.", statusCode: 400);
@@ -74,7 +74,7 @@ public static class WorkspaceEndpoints
         ws.MapPatch("/{workspaceId:guid}/members/{userId:guid}", async (Guid workspaceId, Guid userId,
             UpdateMemberRoleRequest req, HttpContext http, IAuthStore store, CancellationToken ct) =>
         {
-            var caller = await RequireOwnerAsync(store, workspaceId, http, ct);
+            var caller = await WorkspaceAccess.RequireOwnerAsync(store, workspaceId, http, ct);
             if (caller.Error is not null) return caller.Error;
             if (!WorkspaceRoles.TryParse(req.Role, out var role))
                 return Results.Problem("Role must be owner, finance or viewer.", statusCode: 400);
@@ -90,7 +90,7 @@ public static class WorkspaceEndpoints
         ws.MapDelete("/{workspaceId:guid}/members/{userId:guid}", async (Guid workspaceId, Guid userId,
             HttpContext http, IAuthStore store, CancellationToken ct) =>
         {
-            var caller = await RequireOwnerAsync(store, workspaceId, http, ct);
+            var caller = await WorkspaceAccess.RequireOwnerAsync(store, workspaceId, http, ct);
             if (caller.Error is not null) return caller.Error;
             if (userId == CurrentUser.Id(http.User))
                 return Results.Problem("You cannot remove yourself. Transfer ownership first.", statusCode: 409);
@@ -104,14 +104,4 @@ public static class WorkspaceEndpoints
         });
     }
 
-    private static async Task<(WorkspaceRecord? Workspace, IResult? Error)> RequireOwnerAsync(
-        IAuthStore store, Guid workspaceId, HttpContext http, CancellationToken ct)
-    {
-        var workspace = await store.GetWorkspaceForUserAsync(workspaceId, CurrentUser.Id(http.User), ct);
-        if (workspace is null)
-            return (null, Results.Problem("Workspace not found.", statusCode: 404));
-        if (workspace.Role != "owner")
-            return (null, Results.Problem("Only workspace owners can manage members.", statusCode: 403));
-        return (workspace, null);
-    }
 }
