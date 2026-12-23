@@ -79,8 +79,26 @@ curl http://localhost:5080/api/workspaces/<workspaceId>/files \
 cashfree or payu), `bank_statement`, or `orders`. Uploads are capped at
 200 MB (`Uploads:MaxBytes`), enforced while streaming.
 
+## Worker & matching
+```bash
+dotnet run --project src/Hisab.Worker
+```
+The worker polls for uploaded files, claims each under a PostgreSQL lease
+lock (heartbeat + conditional takeover, max 2 files in flight), stream-
+parses in 1,000-row batches, upserts idempotently (duplicate payments
+become exceptions, never double-counts), then runs payment<->order
+matching: exact match, fee/GST/TDS drift, orphan refunds. Matches and
+exceptions persist with dedupe keys, so reprocessing after a crash is
+safe and resolved exceptions stay resolved. Per-file phase timings land
+in `processing_jobs`. Design: ADR 0003 + ADR 0007.
+
+Try the full loop: upload `samples/orders.csv` and
+`samples/razorpay_settlements.csv`, start the worker, then check
+`source_files.status` flips to `processed` and query `matches` /
+`exceptions` — the sample data plants a duplicate, a fee drift and an
+orphan refund.
+
 ## Status
-Auth + workspaces + roles and the upload/dedupe flow are in, on top of the
-scaffold (domain matching rules, streaming CSV parsers, schema, seed
-generator, tests). Next: matching worker with lease lock, exceptions
-inbox — see `docs/ROADMAP.md`.
+Auth + workspaces, upload/dedupe and the matching worker are in. Next:
+settlement grouping + bank matching, exceptions inbox API + UI — see
+`docs/ROADMAP.md`.

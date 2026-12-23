@@ -22,6 +22,7 @@ public interface IFileStorage
     /// If the key already exists (same content), the temp copy is discarded.
     string Commit(StoredUpload upload, Guid workspaceId);
     void Discard(StoredUpload upload);
+    Stream OpenRead(string storageKey);
 }
 
 public sealed class LocalFileStorage(string rootPath) : IFileStorage
@@ -77,6 +78,10 @@ public sealed class LocalFileStorage(string rootPath) : IFileStorage
     }
 
     public void Discard(StoredUpload upload) => TryDelete(upload.TempPath);
+
+    public Stream OpenRead(string storageKey) =>
+        new FileStream(Path.Combine(rootPath, storageKey), FileMode.Open,
+            FileAccess.Read, FileShare.Read, 81920, useAsync: true);
 
     private static void TryDelete(string path)
     {

@@ -6,8 +6,9 @@
 - [x] Demo seed generator with planted exceptions
 - [x] Auth + workspaces + roles (register/login, JWT, owner/finance/viewer, member management, last-owner guard)
 - [x] Upload flow: streaming multipart, SHA-256 hash dedupe, hash-addressed storage, file.uploaded outbox event (pre-signed S3 URLs behind IFileStorage for production)
-- [ ] Processing jobs with phase timings (with matching worker)
-- [ ] Matching worker wired to SQS with lease lock
+- [x] Processing jobs with phase timings (ingest/match ms per file)
+- [x] Matching worker with PostgreSQL lease lock (polling claim; SQS replaces transport later, ADR 0007) — payments<->orders rules, duplicate/fee-drift/orphan exceptions
+- [ ] Settlement grouping + settlement<->bank matching (UTR / amount-window)
 - [ ] Exceptions inbox API + UI
 ## Weekend 2
 - [ ] Dashboard (matched % by value, exceptions by type/age, fee/GST/TDS totals)
