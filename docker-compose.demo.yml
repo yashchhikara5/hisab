@@ -18,6 +18,7 @@ services:
     environment:
       ConnectionStrings__Postgres: "Host=postgres;Database=hisab;Username=hisab;Password=hisab;Command Timeout=300"
       Jwt__Key: "demo-only-signing-key-change-me-32chars!"
+      Demo__Seed: "true"
     volumes: [hisab-uploads:/data/uploads]
     depends_on: { postgres: { condition: service_healthy } }
   worker:

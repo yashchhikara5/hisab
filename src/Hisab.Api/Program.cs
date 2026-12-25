@@ -88,4 +88,17 @@ app.MapDashboardEndpoints();
 app.MapAlertEndpoints();
 app.MapMatchEndpoints();
 
+// Demo mode: seed the demo account on a fresh database so the UI
+// login works out of the box. Never enable outside a demo.
+if (app.Configuration.GetValue("Demo:Seed", false))
+{
+    var auth = app.Services.GetRequiredService<IAuthStore>();
+    if (await auth.GetUserByEmailAsync("demo@hisab.local") is null)
+    {
+        await auth.RegisterAsync("demo@hisab.local",
+            PasswordHasher.Hash("demo-password-123"), "Demo D2C");
+        app.Logger.LogInformation("Seeded demo account demo@hisab.local");
+    }
+}
+
 app.Run();
