@@ -22,6 +22,9 @@ No projected or extrapolated figures._
 |---|---|---|---|---|---|---|
 | 2026-12-25 | MacBook Air (local Docker Postgres) | 10,000 | 20.8s | 2.0s | ~4.5s/run | exact (10,000 + 10, 0 exceptions) |
 | 2026-12-25 | MacBook Air | 100,000 | FAILED | — | 183.7s | orders file hit 30s command timeout at 7,000 rows; row-by-row inserts/upserts identified as bottleneck → bulk unnest inserts + perf indexes + 300s command timeout (migration 0004) |
+| 2026-12-25 | MacBook Air | 10,000 | 61.6s | 0.2s | 44.1s | exact — bulk ingest fixed, but concurrent files lock-thrashed matching → per-workspace matching lease |
+| 2026-12-25 | MacBook Air | 10,000 | **10.6s** | 0.25s | 2.0–5.8s/run | exact — 2× faster than baseline |
+| 2026-12-25 | MacBook Air | 100,000 | (machine slept; phase sum ~85s) | 3.0s | 10.0s / 53.6s / 17.4s per file run | exact (100,000 + 100, 0 exceptions) |
 
 ## Chaos
 
