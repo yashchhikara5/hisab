@@ -124,14 +124,20 @@ public sealed class ProcessingStore(string connectionString)
                 Statuses = orders.Select(o => o.Status).ToArray(),
                 PlacedAts = orders.Select(o => o.PlacedAt.ToUniversalTime()).ToArray()
             }, tx, cancellationToken: ct));
-        // Link any payments that arrived before their orders.
+        await tx.CommitAsync(ct);
+    }
+
+    /// Link payments that arrived before their orders. Once per matching
+    /// run, not per ingest batch (it was a full join 1,000 rows at a time).
+    public async Task LinkPaymentsToOrdersAsync(Guid workspaceId, CancellationToken ct = default)
+    {
+        await using var conn = Open();
         await conn.ExecuteAsync(new CommandDefinition("""
             UPDATE payments p SET order_id = o.id
             FROM orders o
             WHERE p.workspace_id = @workspaceId AND o.workspace_id = @workspaceId
               AND p.external_order_id = o.external_order_id AND p.order_id IS NULL
-            """, new { workspaceId }, tx, cancellationToken: ct));
-        await tx.CommitAsync(ct);
+            """, new { workspaceId }, cancellationToken: ct));
     }
 
     /// Bulk insert; first occurrence wins, replays are no-ops

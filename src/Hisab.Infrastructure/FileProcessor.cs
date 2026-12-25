@@ -45,7 +45,7 @@ public sealed class FileProcessor(
                 timings["ingestMs"] = ingestWatch.ElapsedMilliseconds;
 
                 var matchWatch = Stopwatch.StartNew();
-                await RunMatchingAsync(file.WorkspaceId, ct);
+                await RunMatchingSerializedAsync(file.WorkspaceId, ct);
                 timings["matchMs"] = matchWatch.ElapsedMilliseconds;
 
                 await store.FinishJobAsync(jobId, file.Id, succeeded: true, rows, timings, null, ct);
@@ -132,6 +132,35 @@ public sealed class FileProcessor(
                 break;
         }
         return rows;
+    }
+
+    /// Matching recomputes the whole workspace, so concurrent files in
+    /// one workspace must not run it simultaneously — they delete and
+    /// re-insert the same matches and lock-thrash (100k benchmark).
+    /// A per-workspace lease serializes runs; ingest stays parallel.
+    private async Task RunMatchingSerializedAsync(Guid workspaceId, CancellationToken ct)
+    {
+        var lockKey = $"matching:{workspaceId}";
+        var deadline = DateTimeOffset.UtcNow.AddMinutes(10);
+        while (!await leaseLock.TryAcquireAsync(lockKey, instanceId, Lease, ct))
+        {
+            if (DateTimeOffset.UtcNow > deadline)
+                throw new TimeoutException($"Matching lease for workspace {workspaceId} not acquired in 10 minutes.");
+            await Task.Delay(TimeSpan.FromSeconds(2), ct);
+        }
+        using var heartbeatCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var heartbeat = HeartbeatLoopAsync(lockKey, heartbeatCts.Token);
+        try
+        {
+            await store.LinkPaymentsToOrdersAsync(workspaceId, ct);
+            await RunMatchingAsync(workspaceId, ct);
+        }
+        finally
+        {
+            await heartbeatCts.CancelAsync();
+            try { await heartbeat; } catch (OperationCanceledException) { }
+            await leaseLock.ReleaseAsync(lockKey, instanceId, CancellationToken.None);
+        }
     }
 
     /// Full matching run across the workspace: payments <-> orders
