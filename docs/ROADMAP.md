@@ -9,7 +9,8 @@
 - [x] Processing jobs with phase timings (ingest/match ms per file)
 - [x] Matching worker with PostgreSQL lease lock (polling claim; SQS replaces transport later, ADR 0007) — payments<->orders rules, duplicate/fee-drift/orphan exceptions
 - [ ] Settlement grouping + settlement<->bank matching (UTR / amount-window)
-- [ ] Exceptions inbox API + UI
+- [x] Exceptions inbox API (list by rupees at stake, summary, detail + audit trail, lifecycle transitions, comments)
+- [ ] Exceptions inbox UI
 ## Weekend 2
 - [ ] Dashboard (matched % by value, exceptions by type/age, fee/GST/TDS totals)
 - [ ] Outbox alerts + delivery ledger + DLQ replay

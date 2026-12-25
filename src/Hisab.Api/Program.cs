@@ -11,6 +11,7 @@ var connectionString = builder.Configuration.GetConnectionString("Postgres")
     ?? throw new InvalidOperationException("ConnectionStrings:Postgres is not configured.");
 builder.Services.AddSingleton<IAuthStore>(_ => new AuthStore(connectionString));
 builder.Services.AddSingleton<ISourceFileStore>(_ => new SourceFileStore(connectionString));
+builder.Services.AddSingleton(_ => new ExceptionStore(connectionString));
 builder.Services.AddSingleton<JwtTokenService>();
 
 var storagePath = StoragePath.Resolve(
@@ -75,10 +76,6 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "hisab-api
 app.MapAuthEndpoints();
 app.MapWorkspaceEndpoints();
 app.MapFileEndpoints();
-
-// TODO weekend 1 (next slices): matching worker with lease lock,
-// exceptions inbox. See docs/ROADMAP.md.
-app.MapGet("/api/exceptions", () => Results.Ok(Array.Empty<object>()))
-    .RequireAuthorization();
+app.MapExceptionEndpoints();
 
 app.Run();

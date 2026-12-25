@@ -98,7 +98,21 @@ Try the full loop: upload `samples/orders.csv` and
 `exceptions` — the sample data plants a duplicate, a fee drift and an
 orphan refund.
 
+## Exceptions inbox
+Money at risk, sorted by rupees:
+`GET /api/workspaces/{id}/exceptions?status=open&type=fee_drift`,
+`GET .../exceptions/summary` (open count + amount at stake),
+`GET .../exceptions/{exceptionId}` (detail + audit trail),
+`PATCH .../exceptions/{exceptionId}` (lifecycle:
+open -> investigating -> resolved / written_off, reopen to open;
+write-offs require a note), `POST .../exceptions/{exceptionId}/comments`.
+Reads for any member; changes for owner/finance. Every transition and
+comment lands in `exception_events` with the actor's email.
+Acceptance check: `bash tools/verify-exceptions.sh` (expects 3 open
+exceptions totalling 381275 paise on the sample data, then exercises
+the lifecycle).
+
 ## Status
-Auth + workspaces, upload/dedupe and the matching worker are in. Next:
-settlement grouping + bank matching, exceptions inbox API + UI — see
-`docs/ROADMAP.md`.
+Auth + workspaces, upload/dedupe, matching worker and exceptions inbox
+API are in. Next: settlement grouping + bank matching, dashboard,
+exceptions UI — see `docs/ROADMAP.md`.
