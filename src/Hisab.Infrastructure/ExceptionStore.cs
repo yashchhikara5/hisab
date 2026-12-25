@@ -60,7 +60,7 @@ public sealed class ExceptionStore(string connectionString)
         await using var conn = Open();
         var rows = await conn.QueryAsync<ExceptionSummaryRow>(new CommandDefinition("""
             SELECT status AS Status, type AS Type, count(*)::int AS Count,
-                   coalesce(sum(amount_at_stake_paise), 0) AS AmountPaise
+                   coalesce(sum(amount_at_stake_paise), 0)::bigint AS AmountPaise
             FROM exceptions WHERE workspace_id = @workspaceId
             GROUP BY status, type ORDER BY status, type
             """, new { workspaceId }, cancellationToken: ct));
