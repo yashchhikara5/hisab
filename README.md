@@ -122,7 +122,16 @@ settlement raise `unmatched_credit`, late landings raise
 `bash tools/verify-settlements.sh` (expects 29/30 settlements settled,
 479 total matches, 5 open exceptions totalling 8132763 paise).
 
+## Dashboard + UI
+`GET /api/workspaces/{id}/dashboard` returns the money picture in one
+call (orders, captured/fee/GST/TDS/net, matched % by value,
+settlements settled vs expected, bank credits, open-exception total
+and oldest age). The API also serves a no-build-step demo UI at `/`:
+login (demo account prefilled), dashboard cards, exceptions inbox
+with lifecycle actions, and file upload. Acceptance check:
+`bash tools/verify-dashboard.sh`.
+
 ## Status
-Weekend 1 backend is complete: auth + workspaces, upload/dedupe,
-matching worker, settlement verification, exceptions inbox API.
-Next: dashboard, exceptions UI, outbox alerts — see `docs/ROADMAP.md`.
+Weekend 1 backend complete; dashboard + UI in. Next: outbox alerts,
+manual match/unmatch, export, benchmarks + chaos tests, demo deploy —
+see `docs/ROADMAP.md`.

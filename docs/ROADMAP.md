@@ -10,9 +10,9 @@
 - [x] Matching worker with PostgreSQL lease lock (polling claim; SQS replaces transport later, ADR 0007) — payments<->orders rules, duplicate/fee-drift/orphan exceptions
 - [x] Settlement grouping + settlement<->bank matching (derived daily settlements, amount+window match, UTR stamping, missing/unmatched/late exceptions, ADR 0008)
 - [x] Exceptions inbox API (list by rupees at stake, summary, detail + audit trail, lifecycle transitions, comments)
-- [ ] Exceptions inbox UI
+- [x] Exceptions inbox UI (served by the API, no build step)
 ## Weekend 2
-- [ ] Dashboard (matched % by value, exceptions by type/age, fee/GST/TDS totals)
+- [x] Dashboard API + UI (matched % by value, at-risk total/age, fee/GST/TDS totals)
 - [ ] Outbox alerts + delivery ledger + DLQ replay
 - [ ] Manual match/unmatch + audit trail
 - [ ] CSV/Excel export, Helm chart, demo deployment

@@ -12,6 +12,7 @@ var connectionString = builder.Configuration.GetConnectionString("Postgres")
 builder.Services.AddSingleton<IAuthStore>(_ => new AuthStore(connectionString));
 builder.Services.AddSingleton<ISourceFileStore>(_ => new SourceFileStore(connectionString));
 builder.Services.AddSingleton(_ => new ExceptionStore(connectionString));
+builder.Services.AddSingleton(_ => new DashboardStore(connectionString));
 builder.Services.AddSingleton<JwtTokenService>();
 
 var storagePath = StoragePath.Resolve(
@@ -70,6 +71,10 @@ app.UseSwaggerUI();
 app.UseAuthentication();
 app.UseAuthorization();
 
+// Demo UI (no build step): login, dashboard cards, exceptions inbox, upload.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "hisab-api" }))
     .AllowAnonymous();
 
@@ -77,5 +82,10 @@ app.MapAuthEndpoints();
 app.MapWorkspaceEndpoints();
 app.MapFileEndpoints();
 app.MapExceptionEndpoints();
+app.MapDashboardEndpoints();
+
+// Demo UI (no build step): login, dashboard cards, exceptions inbox, upload.
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
 app.Run();

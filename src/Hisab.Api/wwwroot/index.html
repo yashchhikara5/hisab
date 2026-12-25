@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hisab — Every rupee, accounted for.</title>
+<style>
+  :root { --ink:#17202a; --muted:#66707a; --line:#e3e7ec; --accent:#0f766e; --risk:#b91c1c; }
+  * { box-sizing:border-box; }
+  body { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink);
+         margin:0; background:#f7f8fa; }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:16px 24px;
+           display:flex; justify-content:space-between; align-items:baseline; }
+  h1 { font-size:22px; margin:0; } h1 span { color:var(--muted); font-weight:400; font-size:15px; }
+  main { max-width:1080px; margin:24px auto; padding:0 16px 48px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .card .label { color:var(--muted); font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
+  .card .value { font-size:26px; font-weight:650; margin:6px 0 2px; }
+  .card .sub { color:var(--muted); font-size:13px; }
+  .card.risk .value { color:var(--risk); }
+  section { background:#fff; border:1px solid var(--line); border-radius:12px;
+            padding:16px; margin-top:18px; }
+  h2 { font-size:16px; margin:0 0 12px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th,td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; }
+  td.amt { text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
+  .tag { background:#eef2f6; border-radius:999px; padding:2px 9px; font-size:12px; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:8px;
+           padding:7px 13px; cursor:pointer; font-size:14px; }
+  button.ghost { background:#fff; color:var(--ink); border:1px solid var(--line);
+                 padding:4px 9px; font-size:13px; margin-left:4px; }
+  input,select { padding:8px 10px; border:1px solid var(--line); border-radius:8px; font-size:14px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  #login { max-width:420px; margin:60px auto; }
+  #error { color:var(--risk); min-height:20px; font-size:14px; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Hisab <span>हिसाब — every rupee, accounted for</span></h1>
+  <div id="who" class="hidden"><span id="email"></span>
+    <button class="ghost" onclick="logout()">Log out</button></div>
+</header>
+
+<main>
+  <section id="login">
+    <h2>Log in</h2>
+    <div class="row">
+      <input id="login-email" value="demo@hisab.local" size="24">
+      <input id="login-password" type="password" value="demo-password-123">
+      <button onclick="login()">Log in</button>
+    </div>
+    <p id="error"></p>
+    <p style="color:var(--muted);font-size:13px">Demo account prefilled. Run
+      <code>tools/demo-upload.sh</code> + the worker first for sample data.</p>
+  </section>
+
+  <div id="app" class="hidden">
+    <div class="cards" id="cards"></div>
+
+    <section>
+      <h2>Exceptions inbox — money at risk, largest first</h2>
+      <table>
+        <thead><tr><th>Type</th><th>Reference</th><th>Detail</th><th>Status</th>
+          <th style="text-align:right">At stake</th><th>Age</th><th></th></tr></thead>
+        <tbody id="exceptions"></tbody>
+      </table>
+      <p id="no-exceptions" class="hidden" style="color:var(--muted)">
+        Nothing open. Every rupee accounted for.</p>
+    </section>
+
+    <section>
+      <h2>Upload a file</h2>
+      <div class="row">
+        <select id="upload-type">
+          <option value="gateway_settlement">Gateway settlements (Razorpay)</option>
+          <option value="bank_statement">Bank statement</option>
+          <option value="orders">Orders</option>
+        </select>
+        <input type="file" id="upload-file" accept=".csv">
+        <button onclick="upload()">Upload</button>
+        <span id="upload-result" style="color:var(--muted);font-size:14px"></span>
+      </div>
+      <p style="color:var(--muted);font-size:13px">Re-uploading the same file is
+        safe — SHA-256 dedupe returns the original. Processing happens in the worker.</p>
+    </section>
+  </div>
+</main>
+
+<script>
+let token = null, workspaceId = null;
+const inr = paise => "₹" + (paise / 100).toLocaleString("en-IN",
+  { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const $ = id => document.getElementById(id);
+
+async function api(path, options = {}) {
+  const res = await fetch(path, { ...options, headers: {
+    "Authorization": "Bearer " + token,
+    ...(options.body && !(options.body instanceof FormData)
+        ? { "Content-Type": "application/json" } : {}),
+    ...(options.headers || {}) } });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.status);
+  return res.json();
+}
+
+async function login() {
+  $("error").textContent = "";
+  try {
+    const res = await fetch("/api/auth/login", { method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: $("login-email").value,
+                             password: $("login-password").value }) });
+    if (!res.ok) throw new Error("Login failed — check email/password, or run tools/demo-upload.sh first.");
+    const data = await res.json();
+    token = data.token; workspaceId = data.workspaces[0].id;
+    $("email").textContent = data.user.email + " · " + data.workspaces[0].name;
+    $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+    $("who").classList.remove("hidden");
+    await refresh();
+  } catch (e) { $("error").textContent = e.message; }
+}
+
+function logout() { location.reload(); }
+
+async function refresh() {
+  const d = await api(`/api/workspaces/${workspaceId}/dashboard`);
+  const card = (label, value, sub, risk) =>
+    `<div class="card${risk ? " risk" : ""}"><div class="label">${label}</div>
+     <div class="value">${value}</div><div class="sub">${sub}</div></div>`;
+  $("cards").innerHTML =
+    card("Orders", inr(d.orders.valuePaise), d.orders.count + " orders") +
+    card("Gateway captured", inr(d.payments.grossPaise),
+      `${d.payments.capturedCount} payments · fees ${inr(d.payments.feePaise + d.payments.gstPaise + d.payments.tdsPaise)} incl. GST/TDS`) +
+    card("Matched", d.matching.matchedPercentByValue + "%",
+      `${d.matching.matchedPaymentCount} payments · ${inr(d.matching.matchedValuePaise)} by value`) +
+    card("Landed in bank", inr(d.settlements.settledAmountPaise),
+      `${d.settlements.settledCount}/${d.settlements.count} settlements settled`) +
+    card("At risk", inr(d.exceptions.openAmountPaise),
+      `${d.exceptions.openCount} open exceptions` +
+      (d.exceptions.oldestOpenAgeDays != null ? ` · oldest ${d.exceptions.oldestOpenAgeDays}d` : ""), true);
+
+  const inbox = await api(`/api/workspaces/${workspaceId}/exceptions?status=open&limit=100`);
+  const investigating = await api(
+    `/api/workspaces/${workspaceId}/exceptions?status=investigating&limit=100`);
+  const items = [...inbox.items, ...investigating.items]
+    .sort((a, b) => b.amountAtStakePaise - a.amountAtStakePaise);
+  $("no-exceptions").classList.toggle("hidden", items.length > 0);
+  $("exceptions").innerHTML = items.map(e => `<tr>
+    <td><span class="tag">${e.type}</span></td><td>${e.relatedRef ?? ""}</td>
+    <td>${e.detail ?? ""}</td><td>${e.status}</td>
+    <td class="amt">${inr(e.amountAtStakePaise)}</td><td>${e.ageDays}d</td>
+    <td style="white-space:nowrap">
+      ${e.status === "open"
+        ? `<button class="ghost" onclick="transition('${e.id}','investigating')">Investigate</button>` : ""}
+      <button class="ghost" onclick="transition('${e.id}','resolved')">Resolve</button>
+      <button class="ghost" onclick="transition('${e.id}','written_off')">Write off</button>
+    </td></tr>`).join("");
+}
+
+async function transition(id, status) {
+  let note = null;
+  if (status !== "investigating") {
+    note = prompt(status === "written_off"
+      ? "Reason for writing off (required):" : "Resolution note:");
+    if (status === "written_off" && !note) return;
+  }
+  await api(`/api/workspaces/${workspaceId}/exceptions/${id}`,
+    { method: "PATCH", body: JSON.stringify({ status, note }) });
+  await refresh();
+}
+
+async function upload() {
+  const file = $("upload-file").files[0];
+  if (!file) { $("upload-result").textContent = "Pick a CSV first."; return; }
+  const form = new FormData();
+  form.append("file", file);
+  form.append("sourceType", $("upload-type").value);
+  if ($("upload-type").value === "gateway_settlement") form.append("gateway", "razorpay");
+  const res = await api(`/api/workspaces/${workspaceId}/files`,
+    { method: "POST", body: form });
+  $("upload-result").textContent = res.duplicate
+    ? "Already uploaded (hash dedupe) — original kept."
+    : "Uploaded. Run the worker to process it, then refresh.";
+}
+</script>
+</body>
+</html>
