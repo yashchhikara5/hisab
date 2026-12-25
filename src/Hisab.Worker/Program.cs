@@ -15,6 +15,7 @@ var alertThreshold = builder.Configuration.GetValue(
     "Alerts:MinAmountPaise", Hisab.Domain.AlertPolicy.DefaultThresholdPaise);
 builder.Services.AddSingleton(new ProcessingStore(connectionString, alertThreshold));
 builder.Services.AddSingleton(new AlertStore(connectionString));
+builder.Services.AddSingleton(new MatchStore(connectionString));
 builder.Services.AddSingleton(sp => new OutboxRelay(
     sp.GetRequiredService<AlertStore>(),
     new HttpClient { Timeout = TimeSpan.FromSeconds(10) },
@@ -27,6 +28,7 @@ builder.Services.AddSingleton<ILeaseLock>(_ => new PostgresLeaseLock(connectionS
 builder.Services.AddSingleton<IFileStorage>(_ => new LocalFileStorage(storagePath));
 builder.Services.AddSingleton(sp => new FileProcessor(
     sp.GetRequiredService<ProcessingStore>(),
+    sp.GetRequiredService<MatchStore>(),
     sp.GetRequiredService<ILeaseLock>(),
     sp.GetRequiredService<IFileStorage>(),
     sp.GetRequiredService<ILogger<FileProcessor>>(),

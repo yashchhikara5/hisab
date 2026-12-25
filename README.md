@@ -141,8 +141,17 @@ Ledger + replay: `GET /api/workspaces/{id}/alerts`,
 `POST /api/workspaces/{id}/alerts/{deliveryId}/replay`.
 Acceptance check: `bash tools/verify-alerts.sh`.
 
+## Manual matching + export
+`POST /api/workspaces/{id}/matches` manually matches a payment to an
+order (resolving its open exceptions); `DELETE .../matches/{id}`
+unmatches — for system matches an exclusion is recorded so recompute
+does not resurrect the pair. Manual matches survive recomputes and
+every action is audited in `match_events`. CSV exports:
+`GET .../export/exceptions.csv`, `GET .../export/matches.csv`.
+Acceptance check: `bash tools/verify-manual-match.sh`.
+
 ## Status
-Weekend 1 backend complete; dashboard + UI in. Next: manual match/unmatch, export, demo deploy — see `docs/ROADMAP.md`.
+Weekend 1 backend complete; dashboard + UI in. Next: demo deploy — see `docs/ROADMAP.md`.
 Benchmark + chaos tooling: `tools/benchmark.sh`, `tools/chaos.sh`,
 results in `docs/BENCHMARKS.md`. Headlines (MacBook Air, local Docker
 Postgres, 2026-12-25): 10k rows end-to-end in 10.6s (baseline 20.8s);

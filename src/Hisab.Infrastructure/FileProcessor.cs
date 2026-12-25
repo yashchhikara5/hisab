@@ -10,6 +10,7 @@ namespace Hisab.Infrastructure;
 /// Safe to replay after a crash at any point (ADR 0003/0007).
 public sealed class FileProcessor(
     ProcessingStore store,
+    MatchStore matchStore,
     ILeaseLock leaseLock,
     IFileStorage storage,
     ILogger<FileProcessor> logger,
@@ -260,6 +261,18 @@ public sealed class FileProcessor(
                 // the credit row id does not.
                 ExceptionTypes.UnmatchedCreditKey(row.Credit.Utr ?? credit.Ref)));
         }
+
+        // Human decisions win over recompute: manually matched payments/
+        // orders are not re-matched by the engine, excluded pairs are
+        // not recreated, and exceptions about manually matched payments
+        // stay resolved.
+        var (manualPayments, manualOrders, exclusions) =
+            await matchStore.LoadManualOverridesAsync(workspaceId, ct);
+        allMatches.RemoveAll(m =>
+            manualPayments.Contains(m.Match.LeftRef)
+            || manualOrders.Contains(m.Match.RightRef)
+            || exclusions.Contains((m.Match.LeftRef, m.Match.RightRef)));
+        allExceptions.RemoveAll(e => manualPayments.Contains(e.RelatedRef));
 
         await store.PersistMatchingRunAsync(
             workspaceId, allMatches, settlementMatches, allExceptions, ct);

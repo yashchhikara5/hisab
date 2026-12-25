@@ -14,6 +14,7 @@ builder.Services.AddSingleton<ISourceFileStore>(_ => new SourceFileStore(connect
 builder.Services.AddSingleton(_ => new ExceptionStore(connectionString));
 builder.Services.AddSingleton(_ => new DashboardStore(connectionString));
 builder.Services.AddSingleton(_ => new AlertStore(connectionString));
+builder.Services.AddSingleton(_ => new MatchStore(connectionString));
 builder.Services.AddSingleton<JwtTokenService>();
 
 var storagePath = StoragePath.Resolve(
@@ -85,5 +86,6 @@ app.MapFileEndpoints();
 app.MapExceptionEndpoints();
 app.MapDashboardEndpoints();
 app.MapAlertEndpoints();
+app.MapMatchEndpoints();
 
 app.Run();
