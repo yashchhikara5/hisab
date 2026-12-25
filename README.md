@@ -133,5 +133,6 @@ with lifecycle actions, and file upload. Acceptance check:
 
 ## Status
 Weekend 1 backend complete; dashboard + UI in. Next: outbox alerts,
-manual match/unmatch, export, benchmarks + chaos tests, demo deploy —
-see `docs/ROADMAP.md`.
+manual match/unmatch, export, demo deploy — see `docs/ROADMAP.md`.
+Benchmark + chaos tooling: `tools/benchmark.sh`, `tools/chaos.sh`,
+results in `docs/BENCHMARKS.md`.
