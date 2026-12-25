@@ -98,23 +98,32 @@ public sealed class ProcessingStore(string connectionString)
         await tx.CommitAsync(ct);
     }
 
+    /// Bulk upsert via unnest: one round-trip per batch, not per row.
+    /// (100k benchmark: row-by-row orders ingest timed out at 30s.)
     public async Task UpsertOrdersAsync(Guid workspaceId, IReadOnlyList<Order> orders, CancellationToken ct = default)
     {
+        if (orders.Count == 0) return;
         await using var conn = Open();
         await conn.OpenAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
         await conn.ExecuteAsync(new CommandDefinition("""
             INSERT INTO orders (workspace_id, external_order_id, amount_paise, currency, status, placed_at)
-            VALUES (@workspaceId, @ExternalOrderId, @AmountPaise, @Currency, @Status, @PlacedAt)
+            SELECT @workspaceId, t.external_order_id, t.amount_paise, t.currency, t.status, t.placed_at
+            FROM unnest(@ExternalOrderIds, @AmountsPaise, @Currencies, @Statuses, @PlacedAts)
+                AS t(external_order_id, amount_paise, currency, status, placed_at)
             ON CONFLICT (workspace_id, external_order_id) DO UPDATE
                 SET amount_paise = EXCLUDED.amount_paise, status = EXCLUDED.status,
                     placed_at = EXCLUDED.placed_at
             """,
-            orders.Select(o => new
+            new
             {
-                workspaceId, o.ExternalOrderId, AmountPaise = o.Amount.Paise,
-                o.Amount.Currency, o.Status, o.PlacedAt
-            }), tx, cancellationToken: ct));
+                workspaceId,
+                ExternalOrderIds = orders.Select(o => o.ExternalOrderId).ToArray(),
+                AmountsPaise = orders.Select(o => o.Amount.Paise).ToArray(),
+                Currencies = orders.Select(o => o.Amount.Currency).ToArray(),
+                Statuses = orders.Select(o => o.Status).ToArray(),
+                PlacedAts = orders.Select(o => o.PlacedAt.ToUniversalTime()).ToArray()
+            }, tx, cancellationToken: ct));
         // Link any payments that arrived before their orders.
         await conn.ExecuteAsync(new CommandDefinition("""
             UPDATE payments p SET order_id = o.id
@@ -125,40 +134,41 @@ public sealed class ProcessingStore(string connectionString)
         await tx.CommitAsync(ct);
     }
 
-    /// Returns payments that were duplicates (already ingested) so the caller
-    /// can raise duplicate exceptions; first occurrence wins, never double-counted.
-    public async Task<IReadOnlyList<Payment>> InsertPaymentsAsync(
+    /// Bulk insert; first occurrence wins, replays are no-ops
+    /// (ON CONFLICT DO NOTHING). Duplicate-in-file detection lives in
+    /// the caller, which sees the whole file.
+    public async Task InsertPaymentsAsync(
         Guid workspaceId, IReadOnlyList<Payment> payments, CancellationToken ct = default)
     {
-        var duplicates = new List<Payment>();
+        if (payments.Count == 0) return;
         await using var conn = Open();
-        await conn.OpenAsync(ct);
-        await using var tx = await conn.BeginTransactionAsync(ct);
-        foreach (var p in payments)
-        {
-            var insertedId = await conn.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition("""
-                INSERT INTO payments
-                    (workspace_id, order_id, external_order_id, gateway, gateway_payment_id,
-                     gross_paise, fee_paise, gst_on_fee_paise, tds_paise, status, captured_at)
-                VALUES (@workspaceId,
-                        (SELECT id FROM orders WHERE workspace_id = @workspaceId
-                          AND external_order_id = @ExternalOrderId),
-                        @ExternalOrderId, @Gateway, @GatewayPaymentId,
-                        @GrossPaise, @FeePaise, @GstPaise, @TdsPaise, @Status, @CapturedAt)
-                ON CONFLICT (workspace_id, gateway, gateway_payment_id) DO NOTHING
-                RETURNING id
-                """,
-                new
-                {
-                    workspaceId, p.ExternalOrderId, p.Gateway, p.GatewayPaymentId,
-                    GrossPaise = p.Gross.Paise, FeePaise = p.Fee.Paise,
-                    GstPaise = p.GstOnFee.Paise, TdsPaise = p.Tds.Paise,
-                    p.Status, p.CapturedAt
-                }, tx, cancellationToken: ct));
-            if (insertedId is null) duplicates.Add(p);
-        }
-        await tx.CommitAsync(ct);
-        return duplicates;
+        await conn.ExecuteAsync(new CommandDefinition("""
+            INSERT INTO payments
+                (workspace_id, order_id, external_order_id, gateway, gateway_payment_id,
+                 gross_paise, fee_paise, gst_on_fee_paise, tds_paise, status, captured_at)
+            SELECT @workspaceId, o.id, t.external_order_id, t.gateway, t.gateway_payment_id,
+                   t.gross_paise, t.fee_paise, t.gst_paise, t.tds_paise, t.status, t.captured_at
+            FROM unnest(@ExternalOrderIds, @Gateways, @GatewayPaymentIds, @GrossPaise,
+                        @FeePaise, @GstPaise, @TdsPaise, @Statuses, @CapturedAts)
+                AS t(external_order_id, gateway, gateway_payment_id, gross_paise,
+                     fee_paise, gst_paise, tds_paise, status, captured_at)
+            LEFT JOIN orders o
+              ON o.workspace_id = @workspaceId AND o.external_order_id = t.external_order_id
+            ON CONFLICT (workspace_id, gateway, gateway_payment_id) DO NOTHING
+            """,
+            new
+            {
+                workspaceId,
+                ExternalOrderIds = payments.Select(p => p.ExternalOrderId).ToArray(),
+                Gateways = payments.Select(p => p.Gateway).ToArray(),
+                GatewayPaymentIds = payments.Select(p => p.GatewayPaymentId).ToArray(),
+                GrossPaise = payments.Select(p => p.Gross.Paise).ToArray(),
+                FeePaise = payments.Select(p => p.Fee.Paise).ToArray(),
+                GstPaise = payments.Select(p => p.GstOnFee.Paise).ToArray(),
+                TdsPaise = payments.Select(p => p.Tds.Paise).ToArray(),
+                Statuses = payments.Select(p => p.Status).ToArray(),
+                CapturedAts = payments.Select(p => p.CapturedAt.ToUniversalTime()).ToArray()
+            }, cancellationToken: ct));
     }
 
     public async Task ReplaceBankCreditsAsync(
@@ -335,37 +345,66 @@ public sealed class ProcessingStore(string connectionString)
             DELETE FROM matches WHERE workspace_id = @workspaceId AND created_by = 'system';
             """, new { workspaceId }, tx, cancellationToken: ct));
 
-        foreach (var (match, paymentId, orderId) in matches)
+        // Bulk-insert matches + items: ids generated client-side so the
+        // whole run is two round-trips, not two per match.
+        var matchRows = matches.Select(m => (
+            Id: Guid.NewGuid(), m.Match.Rule, Confidence: 1m,
+            LeftType: "payment", LeftId: m.PaymentId,
+            RightType: "order", RightId: m.OrderId, AmountPaise: m.Match.Amount.Paise))
+            .Concat(settlementMatches.Select(sm => (
+                Id: Guid.NewGuid(), Rule: "settlement_bank_amount_window", Confidence: 0.95m,
+                LeftType: "settlement", LeftId: sm.SettlementId,
+                RightType: "bank_credit", RightId: sm.CreditId, AmountPaise: sm.AmountPaise)))
+            .ToList();
+        if (matchRows.Count > 0)
         {
-            var matchId = await conn.QuerySingleAsync<Guid>(new CommandDefinition("""
-                INSERT INTO matches (workspace_id, rule, confidence, created_by)
-                VALUES (@workspaceId, @Rule, 1, 'system') RETURNING id
-                """, new { workspaceId, match.Rule }, tx, cancellationToken: ct));
             await conn.ExecuteAsync(new CommandDefinition("""
-                INSERT INTO match_items (match_id, item_type, item_id, amount_paise) VALUES
-                    (@matchId, 'payment', @paymentId, @AmountPaise),
-                    (@matchId, 'order', @orderId, @AmountPaise)
-                """, new { matchId, paymentId, orderId, AmountPaise = match.Amount.Paise },
-                tx, cancellationToken: ct));
+                INSERT INTO matches (id, workspace_id, rule, confidence, created_by)
+                SELECT t.id, @workspaceId, t.rule, t.confidence, 'system'
+                FROM unnest(@Ids, @Rules, @Confidences) AS t(id, rule, confidence)
+                """,
+                new
+                {
+                    workspaceId,
+                    Ids = matchRows.Select(r => r.Id).ToArray(),
+                    Rules = matchRows.Select(r => r.Rule).ToArray(),
+                    Confidences = matchRows.Select(r => r.Confidence).ToArray()
+                }, tx, cancellationToken: ct));
+            var items = matchRows.SelectMany(r => new[]
+            {
+                (r.Id, Type: r.LeftType, ItemId: r.LeftId, r.AmountPaise),
+                (r.Id, Type: r.RightType, ItemId: r.RightId, r.AmountPaise)
+            }).ToList();
+            await conn.ExecuteAsync(new CommandDefinition("""
+                INSERT INTO match_items (match_id, item_type, item_id, amount_paise)
+                SELECT t.match_id, t.item_type, t.item_id, t.amount_paise
+                FROM unnest(@MatchIds, @ItemTypes, @ItemIds, @AmountsPaise)
+                    AS t(match_id, item_type, item_id, amount_paise)
+                """,
+                new
+                {
+                    MatchIds = items.Select(i => i.Id).ToArray(),
+                    ItemTypes = items.Select(i => i.Type).ToArray(),
+                    ItemIds = items.Select(i => i.ItemId).ToArray(),
+                    AmountsPaise = items.Select(i => i.AmountPaise).ToArray()
+                }, tx, cancellationToken: ct));
         }
-
-        foreach (var sm in settlementMatches)
+        // Stamp each bank credit's UTR on its settlement: money confirmed landed.
+        if (settlementMatches.Count > 0)
         {
-            var matchId = await conn.QuerySingleAsync<Guid>(new CommandDefinition("""
-                INSERT INTO matches (workspace_id, rule, confidence, created_by)
-                VALUES (@workspaceId, 'settlement_bank_amount_window', 0.95, 'system') RETURNING id
-                """, new { workspaceId }, tx, cancellationToken: ct));
             await conn.ExecuteAsync(new CommandDefinition("""
-                INSERT INTO match_items (match_id, item_type, item_id, amount_paise) VALUES
-                    (@matchId, 'settlement', @SettlementId, @AmountPaise),
-                    (@matchId, 'bank_credit', @CreditId, @AmountPaise)
-                """, new { matchId, sm.SettlementId, sm.CreditId, sm.AmountPaise },
-                tx, cancellationToken: ct));
-            // Stamp the bank's UTR on the settlement: money confirmed landed.
-            await conn.ExecuteAsync(new CommandDefinition("""
-                UPDATE settlements SET status = 'settled', utr = @Utr, settled_at = @CreditedAt
-                WHERE id = @SettlementId
-                """, new { sm.SettlementId, sm.Utr, sm.CreditedAt }, tx, cancellationToken: ct));
+                UPDATE settlements s SET status = 'settled', utr = t.utr, settled_at = t.credited_at
+                FROM unnest(@SettlementIds, @Utrs, @CreditedAts)
+                    AS t(settlement_id, utr, credited_at)
+                WHERE s.id = t.settlement_id
+                """,
+                new
+                {
+                    SettlementIds = settlementMatches.Select(m => m.SettlementId).ToArray(),
+                    Utrs = settlementMatches.Select(m => m.Utr).ToArray(),
+                    CreditedAts = settlementMatches
+                        .Select(m => m.CreditedAt.ToUniversalTime()).ToArray()
+                }, tx, cancellationToken: ct));
         }
         var matchedSettlementIds = settlementMatches.Select(m => m.SettlementId).ToArray();
         await conn.ExecuteAsync(new CommandDefinition("""
@@ -373,28 +412,41 @@ public sealed class ProcessingStore(string connectionString)
             WHERE workspace_id = @workspaceId AND id <> ALL(@matchedSettlementIds)
             """, new { workspaceId, matchedSettlementIds }, tx, cancellationToken: ct));
 
-        foreach (var ex in exceptions)
+        if (exceptions.Count > 0)
         {
-            var row = await conn.QuerySingleAsync<ExceptionUpsertRow>(new CommandDefinition("""
+            var upserted = await conn.QueryAsync<ExceptionUpsertRow>(new CommandDefinition("""
                 INSERT INTO exceptions
                     (workspace_id, type, amount_at_stake_paise, related_ref, detail, dedupe_key)
-                VALUES (@workspaceId, @Type, @AmountPaise, @RelatedRef, @Detail, @DedupeKey)
+                SELECT @workspaceId, t.type, t.amount_paise, t.related_ref, t.detail, t.dedupe_key
+                FROM unnest(@Types, @AmountsPaise, @RelatedRefs, @Details, @DedupeKeys)
+                    AS t(type, amount_paise, related_ref, detail, dedupe_key)
                 ON CONFLICT (workspace_id, dedupe_key) WHERE dedupe_key IS NOT NULL
                 DO UPDATE SET amount_at_stake_paise = EXCLUDED.amount_at_stake_paise,
                               detail = EXCLUDED.detail
-                RETURNING id AS Id, (xmax = 0) AS Inserted
+                RETURNING id AS Id, (xmax = 0) AS Inserted, detail AS Detail
                 """,
                 new
                 {
-                    workspaceId, Type = ex.Type.ToDbString(), AmountPaise = ex.AmountAtStake.Paise,
-                    ex.RelatedRef, ex.Detail, DedupeKey = ExceptionTypes.MatchDedupeKey(ex)
+                    workspaceId,
+                    Types = exceptions.Select(e => e.Type.ToDbString()).ToArray(),
+                    AmountsPaise = exceptions.Select(e => e.AmountAtStake.Paise).ToArray(),
+                    RelatedRefs = exceptions.Select(e => e.RelatedRef).ToArray(),
+                    Details = exceptions.Select(e => e.Detail).ToArray(),
+                    DedupeKeys = exceptions.Select(ExceptionTypes.MatchDedupeKey).ToArray()
                 }, tx, cancellationToken: ct));
-            if (row.Inserted)
+            var inserted = upserted.Where(r => r.Inserted).ToList();
+            if (inserted.Count > 0)
             {
                 await conn.ExecuteAsync(new CommandDefinition("""
                     INSERT INTO exception_events (exception_id, actor, action, note)
-                    VALUES (@exceptionId, 'system', 'detected', @note)
-                    """, new { exceptionId = row.Id, note = ex.Detail }, tx, cancellationToken: ct));
+                    SELECT t.exception_id, 'system', 'detected', t.note
+                    FROM unnest(@ExceptionIds, @Notes) AS t(exception_id, note)
+                    """,
+                    new
+                    {
+                        ExceptionIds = inserted.Select(r => r.Id).ToArray(),
+                        Notes = inserted.Select(r => r.Detail).ToArray()
+                    }, tx, cancellationToken: ct));
             }
         }
 
@@ -423,5 +475,5 @@ public sealed class ProcessingStore(string connectionString)
         await tx.CommitAsync(ct);
     }
 
-    private sealed record ExceptionUpsertRow(Guid Id, bool Inserted);
+    private sealed record ExceptionUpsertRow(Guid Id, bool Inserted, string Detail);
 }

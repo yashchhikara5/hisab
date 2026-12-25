@@ -20,7 +20,8 @@ No projected or extrapolated figures._
 
 | Date | Machine | Rows | Wall clock (upload+process) | Ingest (settlements file) | Match phase | Counts verified |
 |---|---|---|---|---|---|---|
-| _pending first run_ | | | | | | |
+| 2026-12-25 | MacBook Air (local Docker Postgres) | 10,000 | 20.8s | 2.0s | ~4.5s/run | exact (10,000 + 10, 0 exceptions) |
+| 2026-12-25 | MacBook Air | 100,000 | FAILED | — | 183.7s | orders file hit 30s command timeout at 7,000 rows; row-by-row inserts/upserts identified as bottleneck → bulk unnest inserts + perf indexes + 300s command timeout (migration 0004) |
 
 ## Chaos
 
