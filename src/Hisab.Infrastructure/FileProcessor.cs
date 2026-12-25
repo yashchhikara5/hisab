@@ -208,7 +208,7 @@ public sealed class FileProcessor(
         {
             allExceptions.Add(new MatchException(
                 ExceptionType.MissingSettlement, new Money(missing.AmountPaise),
-                $"Settlement {missing.SettlementRef} expected {missing.ExpectedDate:yyyy-MM-dd} " +
+                $"Settlement {missing.Ref} expected {missing.ExpectedDate:yyyy-MM-dd} " +
                 "has no matching bank credit.",
                 missing.Ref, ExceptionTypes.MissingSettlementKey(missing.Ref)));
         }
