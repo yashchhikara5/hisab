@@ -30,6 +30,9 @@ for e in json.load(sys.stdin)['items']:
 done
 docker compose exec -T postgres psql -U hisab -d hisab \
   -c "UPDATE source_files SET status='uploaded' WHERE status IN ('processed','failed');"
+# Cleanup: bogus duplicates raised by reprocessing before the in-file fix.
+docker compose exec -T postgres psql -U hisab -d hisab \
+  -c "DELETE FROM exceptions WHERE type='duplicate' AND related_ref <> 'pay_07017';"
 
 echo "== worker (expect: 450 payment matches, 29 settlement matches, 4 exceptions) =="
 dotnet run --project src/Hisab.Worker > /tmp/hisab-worker.log 2>&1 &

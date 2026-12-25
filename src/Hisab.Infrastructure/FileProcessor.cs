@@ -102,10 +102,16 @@ public sealed class FileProcessor(
                 if (file.Gateway != "razorpay")
                     throw new NotSupportedException(
                         $"Settlement parser for '{file.Gateway}' is not implemented yet (Razorpay first).");
+                // A duplicate is the same payment twice in THIS file.
+                // Payments already ingested by an earlier run are replay,
+                // not duplicates — reprocessing must stay silent.
+                var seenInFile = new HashSet<string>();
                 await foreach (var batch in BatchesAsync(Parsers.RazorpaySettlementsAsync(stream, ct), ct))
                 {
-                    var duplicates = await store.InsertPaymentsAsync(file.WorkspaceId, batch, ct);
-                    await store.RaiseIngestDuplicatesAsync(file.WorkspaceId, duplicates, ct);
+                    var repeatedInFile = batch
+                        .Where(p => !seenInFile.Add(p.GatewayPaymentId)).ToList();
+                    await store.InsertPaymentsAsync(file.WorkspaceId, batch, ct);
+                    await store.RaiseIngestDuplicatesAsync(file.WorkspaceId, repeatedInFile, ct);
                     rows += batch.Count;
                 }
                 break;
