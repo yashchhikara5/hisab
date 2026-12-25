@@ -16,7 +16,7 @@
 - [x] Outbox alerts + delivery ledger + DLQ replay (webhook, backoff, idempotency key, replay API)
 - [x] Manual match/unmatch + audit trail (survives recompute via exclusions)
 - [x] CSV export (exceptions, matches)
-- [ ] Helm chart, demo deployment
+- [x] Docker demo compose + Helm chart + deploy docs
 - [x] Benchmarks (10k/100k) + chaos tests (kill -9, dual workers, re-upload) — results in docs/BENCHMARKS.md; 1M run optional
 ## Later
 Gateway API sync (Razorpay first), Tally/Zoho export, Slack alerts, multi-currency.

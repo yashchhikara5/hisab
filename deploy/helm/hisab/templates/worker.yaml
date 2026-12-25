@@ -1,0 +1,18 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: {{ .Release.Name }}-worker }
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  selector: { matchLabels: { app: hisab-worker } }
+  template:
+    metadata: { labels: { app: hisab-worker } }
+    spec:
+      containers:
+        - name: worker
+          image: "{{ .Values.image.worker }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - { name: ConnectionStrings__Postgres, value: {{ .Values.postgres.connectionString | quote }} }
+            - { name: Alerts__WebhookUrl, value: {{ .Values.alerts.webhookUrl | quote }} }
+            - { name: Alerts__MinAmountPaise, value: {{ .Values.alerts.minAmountPaise | quote }} }
+          resources: {{- toYaml .Values.resources | nindent 12 }}

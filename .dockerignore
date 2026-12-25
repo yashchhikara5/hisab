@@ -1,0 +1,4 @@
+**/bin/
+**/obj/
+.git/
+samples/generated/

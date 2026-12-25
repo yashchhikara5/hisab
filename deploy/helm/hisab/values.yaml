@@ -1,0 +1,21 @@
+image:
+  api: ghcr.io/yashchhikara5/hisab-api
+  worker: ghcr.io/yashchhikara5/hisab-worker
+  tag: latest
+  pullPolicy: IfNotPresent
+api:
+  replicas: 1
+  service: { type: ClusterIP, port: 80 }
+worker:
+  replicas: 1   # safe to scale: lease lock + per-workspace matching lease
+postgres:
+  # External/managed Postgres connection string, via Secret in real deploys.
+  connectionString: "Host=postgres;Database=hisab;Username=hisab;Password=hisab;Command Timeout=300"
+jwt:
+  key: "change-me-in-production-at-least-32-chars"
+alerts:
+  webhookUrl: ""
+  minAmountPaise: 100000
+resources:
+  requests: { cpu: 100m, memory: 256Mi }
+  limits: { cpu: 500m, memory: 512Mi }

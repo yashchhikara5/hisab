@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: {{ .Release.Name }}-api }
+spec:
+  replicas: {{ .Values.api.replicas }}
+  selector: { matchLabels: { app: hisab-api } }
+  template:
+    metadata: { labels: { app: hisab-api } }
+    spec:
+      containers:
+        - name: api
+          image: "{{ .Values.image.api }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports: [{ containerPort: 8080 }]
+          env:
+            - { name: ConnectionStrings__Postgres, value: {{ .Values.postgres.connectionString | quote }} }
+            - { name: Jwt__Key, value: {{ .Values.jwt.key | quote }} }
+          readinessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 15
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata: { name: {{ .Release.Name }}-api }
+spec:
+  type: {{ .Values.api.service.type }}
+  selector: { app: hisab-api }
+  ports:
+    - { port: {{ .Values.api.service.port }}, targetPort: 8080 }

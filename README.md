@@ -150,8 +150,16 @@ every action is audited in `match_events`. CSV exports:
 `GET .../export/exceptions.csv`, `GET .../export/matches.csv`.
 Acceptance check: `bash tools/verify-manual-match.sh`.
 
+## Run the demo
+```bash
+docker compose -f docker-compose.demo.yml up --build
+API=http://localhost:5080 bash tools/demo-upload.sh
+open http://localhost:5080
+```
+Helm chart in `deploy/helm/hisab`; details in `docs/DEPLOY.md`.
+
 ## Status
-Weekend 1 backend complete; dashboard + UI in. Next: demo deploy — see `docs/ROADMAP.md`.
+Weekend 1 backend complete; dashboard + UI in. Weekend 2 complete. — see `docs/ROADMAP.md`.
 Benchmark + chaos tooling: `tools/benchmark.sh`, `tools/chaos.sh`,
 results in `docs/BENCHMARKS.md`. Headlines (MacBook Air, local Docker
 Postgres, 2026-12-25): 10k rows end-to-end in 10.6s (baseline 20.8s);

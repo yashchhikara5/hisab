@@ -1,0 +1,31 @@
+# One-command demo: docker compose -f docker-compose.demo.yml up --build
+# Then open http://localhost:5080 and run tools/demo-upload.sh
+# (API=http://localhost:5080). Demo-only secrets — never reuse.
+services:
+  postgres:
+    image: postgres:16
+    environment: { POSTGRES_DB: hisab, POSTGRES_USER: hisab, POSTGRES_PASSWORD: hisab }
+    volumes:
+      - ./db/migrations:/docker-entrypoint-initdb.d:ro
+      - hisab-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hisab"]
+      interval: 3s
+      retries: 20
+  api:
+    build: { context: ., dockerfile: Dockerfile.api }
+    ports: ["5080:8080"]
+    environment:
+      ConnectionStrings__Postgres: "Host=postgres;Database=hisab;Username=hisab;Password=hisab;Command Timeout=300"
+      Jwt__Key: "demo-only-signing-key-change-me-32chars!"
+    volumes: [hisab-uploads:/data/uploads]
+    depends_on: { postgres: { condition: service_healthy } }
+  worker:
+    build: { context: ., dockerfile: Dockerfile.worker }
+    environment:
+      ConnectionStrings__Postgres: "Host=postgres;Database=hisab;Username=hisab;Password=hisab;Command Timeout=300"
+    volumes: [hisab-uploads:/data/uploads]
+    depends_on: { postgres: { condition: service_healthy } }
+volumes:
+  hisab-pg:
+  hisab-uploads:

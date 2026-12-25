@@ -1,0 +1,16 @@
+# Hisab API — multi-stage, non-root, health-checked.
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY . .
+RUN dotnet publish src/Hisab.Api/Hisab.Api.csproj -c Release -o /app --nologo
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+WORKDIR /app
+COPY --from=build /app .
+RUN mkdir -p /data/uploads && chown -R $APP_UID /data /app
+USER $APP_UID
+ENV ASPNETCORE_URLS=http://+:8080 Storage__LocalPath=/data/uploads
+EXPOSE 8080
+HEALTHCHECK --interval=15s --timeout=3s --retries=5 \
+  CMD wget -qO- http://localhost:8080/health || exit 1
+ENTRYPOINT ["dotnet", "Hisab.Api.dll"]

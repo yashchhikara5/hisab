@@ -1,0 +1,3 @@
+Hisab installed. API service: {{ .Release.Name }}-api
+Apply db/migrations/*.sql to Postgres before first start.
+Set a real Jwt__Key and Postgres credentials via values/Secrets.
