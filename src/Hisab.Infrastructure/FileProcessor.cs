@@ -269,9 +269,9 @@ public sealed class FileProcessor(
         var (manualPayments, manualOrders, exclusions) =
             await matchStore.LoadManualOverridesAsync(workspaceId, ct);
         allMatches.RemoveAll(m =>
-            manualPayments.Contains(m.Match.LeftRef)
-            || manualOrders.Contains(m.Match.RightRef)
-            || exclusions.Contains((m.Match.LeftRef, m.Match.RightRef)));
+            manualPayments.Contains(m.Item1.LeftRef)
+            || manualOrders.Contains(m.Item1.RightRef)
+            || exclusions.Contains((m.Item1.LeftRef, m.Item1.RightRef)));
         allExceptions.RemoveAll(e => manualPayments.Contains(e.RelatedRef));
 
         await store.PersistMatchingRunAsync(
