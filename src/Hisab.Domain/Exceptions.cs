@@ -21,7 +21,17 @@ public static class ExceptionTypes
     /// cleared); 'ingest' exceptions (e.g. duplicate payment in a file)
     /// persist until a human deals with them.
     public static string MatchDedupeKey(MatchException exception) =>
-        $"system:match:{exception.Type.ToDbString()}:{exception.RelatedRef}";
+        exception.DedupeKey
+        ?? $"system:match:{exception.Type.ToDbString()}:{exception.RelatedRef}";
+
+    public static string MissingSettlementKey(string settlementRef) =>
+        $"system:settlement:missing:{settlementRef}";
+
+    public static string LateSettlementKey(string settlementRef) =>
+        $"system:settlement:late:{settlementRef}";
+
+    public static string UnmatchedCreditKey(string creditRef) =>
+        $"system:bank:unmatched:{creditRef}";
 
     public static string IngestDuplicateKey(string gateway, string gatewayPaymentId) =>
         $"system:ingest:duplicate:{gateway}:{gatewayPaymentId}";

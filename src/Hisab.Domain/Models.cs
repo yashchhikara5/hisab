@@ -13,7 +13,8 @@ public sealed record BankCredit(Money Amount, string? Utr, string Narration, Dat
 public enum ExceptionType { MissingSettlement, AmountMismatch, FeeDrift, Duplicate, OrphanRefund, UnmatchedCredit, LateSettlement }
 public enum ExceptionStatus { Open, Investigating, Resolved, WrittenOff }
 
-public sealed record MatchException(ExceptionType Type, Money AmountAtStake, string Detail, string RelatedRef);
+public sealed record MatchException(ExceptionType Type, Money AmountAtStake, string Detail,
+    string RelatedRef, string? DedupeKey = null);
 public sealed record Match(string Rule, string LeftRef, string RightRef, Money Amount);
 
 public sealed record GatewayConfig(string Gateway, decimal FeePercent, decimal GstPercent,

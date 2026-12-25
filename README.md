@@ -112,7 +112,17 @@ Acceptance check: `bash tools/verify-exceptions.sh` (expects 3 open
 exceptions totalling 381275 paise on the sample data, then exercises
 the lifecycle).
 
+## Settlement verification
+Captured payments group into derived daily settlements (net of
+fee/GST/TDS, expected T+2), matched to bank credits by exact amount in
+a date window; the credit's UTR is stamped on the settlement. What
+doesn't land raises `missing_settlement`, bank credits matching no
+settlement raise `unmatched_credit`, late landings raise
+`late_settlement` (ADR 0008). Acceptance check:
+`bash tools/verify-settlements.sh` (expects 29/30 settlements settled,
+479 total matches, 5 open exceptions totalling 8132763 paise).
+
 ## Status
-Auth + workspaces, upload/dedupe, matching worker and exceptions inbox
-API are in. Next: settlement grouping + bank matching, dashboard,
-exceptions UI — see `docs/ROADMAP.md`.
+Weekend 1 backend is complete: auth + workspaces, upload/dedupe,
+matching worker, settlement verification, exceptions inbox API.
+Next: dashboard, exceptions UI, outbox alerts — see `docs/ROADMAP.md`.

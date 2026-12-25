@@ -128,20 +128,25 @@ public sealed class FileProcessor(
         return rows;
     }
 
-    /// Payments <-> orders matching (rules 1, 2, 4) across the whole
-    /// workspace, per gateway config. Settlement <-> bank matching lands
-    /// with settlement grouping in the next slice.
+    /// Full matching run across the workspace: payments <-> orders
+    /// (rules 1, 2, 4), then settlement grouping + settlement <-> bank
+    /// (rules 3, 5, 6). Recomputed wholesale after every file; matches
+    /// are replaced, exceptions upsert by dedupe key.
     private async Task RunMatchingAsync(Guid workspaceId, CancellationToken ct)
     {
         var orders = await store.LoadOrdersAsync(workspaceId, ct);
         var payments = await store.LoadPaymentsAsync(workspaceId, ct);
-        if (payments.Count == 0) return;
+        var credits = await store.LoadBankCreditsAsync(workspaceId, ct);
+        if (payments.Count == 0 && credits.Count == 0) return;
 
         var orderIdByRef = orders.ToDictionary(o => o.Order.ExternalOrderId, o => o.Id);
         var paymentIdByRef = payments.ToDictionary(p => p.Payment.GatewayPaymentId, p => p.Id);
+        var paymentByRef = payments.ToDictionary(p => p.Payment.GatewayPaymentId, p => p.Payment);
 
         var allMatches = new List<(Match, Guid, Guid)>();
         var allExceptions = new List<MatchException>();
+        var settlementSyncs = new List<SettlementSync>();
+        var settlementCandidates = new List<SettlementCandidate>();
 
         foreach (var group in payments.GroupBy(p => p.Payment.Gateway))
         {
@@ -158,11 +163,73 @@ public sealed class FileProcessor(
                     allMatches.Add((match, paymentId, orderId));
             }
             allExceptions.AddRange(exceptions);
+
+            foreach (var settlement in SettlementMatching.GroupPayments(
+                         group.Select(p => p.Payment)))
+            {
+                var expected = settlement.ExpectedDate(config.SettlementLagDays);
+                settlementSyncs.Add(new SettlementSync(
+                    settlement.Gateway, settlement.SettlementId, settlement.Amount.Paise,
+                    expected,
+                    settlement.PaymentRefs
+                        .Select(r => (paymentIdByRef[r], paymentByRef[r].Net.Paise)).ToList()));
+                settlementCandidates.Add(new SettlementCandidate(
+                    settlement.SettlementId, settlement.Gateway,
+                    settlement.Amount.Paise, expected));
+            }
         }
 
-        await store.PersistMatchingRunAsync(workspaceId, allMatches, allExceptions, ct);
-        logger.LogInformation("Matching run for workspace {WorkspaceId}: {Matches} matches, {Exceptions} exceptions",
-            workspaceId, allMatches.Count, allExceptions.Count);
+        var settlementIds = await store.SyncSettlementsAsync(workspaceId, settlementSyncs, ct);
+        var creditById = credits.ToDictionary(c => c.Id.ToString(), c => c);
+        var outcome = SettlementMatching.Match(
+            settlementCandidates,
+            credits.Select(c => new BankCreditCandidate(
+                c.Id.ToString(), c.Credit.Amount.Paise,
+                DateOnly.FromDateTime(c.Credit.CreditedAt.UtcDateTime),
+                c.Credit.Narration)).ToList());
+
+        var settlementMatches = outcome.Matches.Select(m =>
+        {
+            var credit = creditById[m.CreditRef];
+            return new SettlementBankMatchRow(
+                settlementIds[m.SettlementRef], credit.Id, m.AmountPaise,
+                credit.Credit.Utr, credit.Credit.CreditedAt);
+        }).ToList();
+
+        foreach (var match in outcome.Matches.Where(m => m.Late))
+        {
+            allExceptions.Add(new MatchException(
+                ExceptionType.LateSettlement, new Money(match.AmountPaise),
+                $"Settlement {match.SettlementRef} landed more than " +
+                $"{SettlementMatching.LateGraceDays} days after its expected date.",
+                match.SettlementRef, ExceptionTypes.LateSettlementKey(match.SettlementRef)));
+        }
+        foreach (var missing in outcome.Missing)
+        {
+            allExceptions.Add(new MatchException(
+                ExceptionType.MissingSettlement, new Money(missing.AmountPaise),
+                $"Settlement {missing.SettlementRef} expected {missing.ExpectedDate:yyyy-MM-dd} " +
+                "has no matching bank credit.",
+                missing.Ref, ExceptionTypes.MissingSettlementKey(missing.Ref)));
+        }
+        foreach (var credit in outcome.UnmatchedCredits)
+        {
+            var row = creditById[credit.Ref];
+            allExceptions.Add(new MatchException(
+                ExceptionType.UnmatchedCredit, new Money(credit.AmountPaise),
+                $"Bank credit '{row.Credit.Narration}'" +
+                (row.Credit.Utr is null ? "" : $" (UTR {row.Credit.Utr})") +
+                " matches no settlement.",
+                row.Credit.Utr ?? credit.Ref,
+                ExceptionTypes.UnmatchedCreditKey(credit.Ref)));
+        }
+
+        await store.PersistMatchingRunAsync(
+            workspaceId, allMatches, settlementMatches, allExceptions, ct);
+        logger.LogInformation(
+            "Matching run for workspace {WorkspaceId}: {Matches} payment matches, " +
+            "{SettlementMatches} settlement matches, {Exceptions} exceptions",
+            workspaceId, allMatches.Count, settlementMatches.Count, allExceptions.Count);
     }
 
     private static async IAsyncEnumerable<IReadOnlyList<T>> BatchesAsync<T>(

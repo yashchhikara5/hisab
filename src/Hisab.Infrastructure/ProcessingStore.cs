@@ -7,6 +7,11 @@ namespace Hisab.Infrastructure;
 
 public sealed record OrderRow(Guid Id, Order Order);
 public sealed record PaymentRow(Guid Id, Payment Payment);
+public sealed record BankCreditRow(Guid Id, BankCredit Credit);
+public sealed record SettlementSync(string Gateway, string SettlementId, long AmountPaise,
+    DateOnly ExpectedDate, IReadOnlyList<(Guid PaymentId, long NetPaise)> Lines);
+public sealed record SettlementBankMatchRow(Guid SettlementId, Guid CreditId,
+    long AmountPaise, string? Utr, DateTimeOffset CreditedAt);
 
 /// Worker-side persistence: claiming files, idempotent upserts of parsed
 /// rows, and recomputing matches/exceptions. Every write is safe to replay —
@@ -251,12 +256,72 @@ public sealed class ProcessingStore(string connectionString)
         string? ExternalOrderId, long GrossPaise, long FeePaise, long GstPaise, long TdsPaise,
         string Status, DateTimeOffset CapturedAt);
 
+    public async Task<IReadOnlyList<BankCreditRow>> LoadBankCreditsAsync(
+        Guid workspaceId, CancellationToken ct = default)
+    {
+        await using var conn = Open();
+        var rows = await conn.QueryAsync<BankCreditDbRow>(new CommandDefinition("""
+            SELECT id AS Id, amount_paise AS AmountPaise, utr AS Utr,
+                   narration AS Narration, credited_at AS CreditedAt
+            FROM bank_credits WHERE workspace_id = @workspaceId
+            """, new { workspaceId }, cancellationToken: ct));
+        return rows.Select(r => new BankCreditRow(r.Id,
+            new BankCredit(new Money(r.AmountPaise), r.Utr, r.Narration, r.CreditedAt))).AsList();
+    }
+
+    private sealed record BankCreditDbRow(Guid Id, long AmountPaise, string? Utr,
+        string Narration, DateTimeOffset CreditedAt);
+
+    /// Upsert derived settlements (one per gateway per capture day) and
+    /// replace their lines. Returns settlement id -> row id.
+    public async Task<IReadOnlyDictionary<string, Guid>> SyncSettlementsAsync(
+        Guid workspaceId, IReadOnlyList<SettlementSync> settlements,
+        CancellationToken ct = default)
+    {
+        var ids = new Dictionary<string, Guid>();
+        await using var conn = Open();
+        await conn.OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+        foreach (var settlement in settlements)
+        {
+            var id = await conn.QuerySingleAsync<Guid>(new CommandDefinition("""
+                INSERT INTO settlements
+                    (workspace_id, gateway, gateway_settlement_id, amount_paise, expected_date)
+                VALUES (@workspaceId, @Gateway, @SettlementId, @AmountPaise, @ExpectedDate::date)
+                ON CONFLICT (workspace_id, gateway, gateway_settlement_id)
+                DO UPDATE SET amount_paise = EXCLUDED.amount_paise,
+                              expected_date = EXCLUDED.expected_date
+                RETURNING id
+                """,
+                new
+                {
+                    workspaceId, settlement.Gateway, settlement.SettlementId,
+                    settlement.AmountPaise,
+                    ExpectedDate = settlement.ExpectedDate.ToString("yyyy-MM-dd")
+                }, tx, cancellationToken: ct));
+            ids[settlement.SettlementId] = id;
+
+            await conn.ExecuteAsync(new CommandDefinition(
+                "DELETE FROM settlement_lines WHERE settlement_id = @id",
+                new { id }, tx, cancellationToken: ct));
+            await conn.ExecuteAsync(new CommandDefinition("""
+                INSERT INTO settlement_lines (settlement_id, payment_id, type, amount_paise)
+                VALUES (@id, @PaymentId, 'payment', @NetPaise)
+                """,
+                settlement.Lines.Select(l => new { id, l.PaymentId, l.NetPaise }),
+                tx, cancellationToken: ct));
+        }
+        await tx.CommitAsync(ct);
+        return ids;
+    }
+
     /// Persist one matching run: system matches are replaced wholesale;
     /// match exceptions upsert by dedupe key (lifecycle preserved) and
     /// stale open ones — problems that no longer exist — are cleared.
     public async Task PersistMatchingRunAsync(
         Guid workspaceId,
         IReadOnlyList<(Match Match, Guid PaymentId, Guid OrderId)> matches,
+        IReadOnlyList<SettlementBankMatchRow> settlementMatches,
         IReadOnlyList<MatchException> exceptions,
         CancellationToken ct = default)
     {
@@ -283,6 +348,30 @@ public sealed class ProcessingStore(string connectionString)
                 """, new { matchId, paymentId, orderId, AmountPaise = match.Amount.Paise },
                 tx, cancellationToken: ct));
         }
+
+        foreach (var sm in settlementMatches)
+        {
+            var matchId = await conn.QuerySingleAsync<Guid>(new CommandDefinition("""
+                INSERT INTO matches (workspace_id, rule, confidence, created_by)
+                VALUES (@workspaceId, 'settlement_bank_amount_window', 0.95, 'system') RETURNING id
+                """, new { workspaceId }, tx, cancellationToken: ct));
+            await conn.ExecuteAsync(new CommandDefinition("""
+                INSERT INTO match_items (match_id, item_type, item_id, amount_paise) VALUES
+                    (@matchId, 'settlement', @SettlementId, @AmountPaise),
+                    (@matchId, 'bank_credit', @CreditId, @AmountPaise)
+                """, new { matchId, sm.SettlementId, sm.CreditId, sm.AmountPaise },
+                tx, cancellationToken: ct));
+            // Stamp the bank's UTR on the settlement: money confirmed landed.
+            await conn.ExecuteAsync(new CommandDefinition("""
+                UPDATE settlements SET status = 'settled', utr = @Utr, settled_at = @CreditedAt
+                WHERE id = @SettlementId
+                """, new { sm.SettlementId, sm.Utr, sm.CreditedAt }, tx, cancellationToken: ct));
+        }
+        var matchedSettlementIds = settlementMatches.Select(m => m.SettlementId).ToArray();
+        await conn.ExecuteAsync(new CommandDefinition("""
+            UPDATE settlements SET status = 'expected', utr = NULL, settled_at = NULL
+            WHERE workspace_id = @workspaceId AND id <> ALL(@matchedSettlementIds)
+            """, new { workspaceId, matchedSettlementIds }, tx, cancellationToken: ct));
 
         foreach (var ex in exceptions)
         {
@@ -313,7 +402,9 @@ public sealed class ProcessingStore(string connectionString)
         await conn.ExecuteAsync(new CommandDefinition("""
             DELETE FROM exceptions
             WHERE workspace_id = @workspaceId AND status = 'open'
-              AND dedupe_key LIKE 'system:match:%'
+              AND (dedupe_key LIKE 'system:match:%'
+                   OR dedupe_key LIKE 'system:settlement:%'
+                   OR dedupe_key LIKE 'system:bank:%')
               AND dedupe_key <> ALL(@currentKeys)
             """, new { workspaceId, currentKeys }, tx, cancellationToken: ct));
 

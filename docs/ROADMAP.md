@@ -8,7 +8,7 @@
 - [x] Upload flow: streaming multipart, SHA-256 hash dedupe, hash-addressed storage, file.uploaded outbox event (pre-signed S3 URLs behind IFileStorage for production)
 - [x] Processing jobs with phase timings (ingest/match ms per file)
 - [x] Matching worker with PostgreSQL lease lock (polling claim; SQS replaces transport later, ADR 0007) — payments<->orders rules, duplicate/fee-drift/orphan exceptions
-- [ ] Settlement grouping + settlement<->bank matching (UTR / amount-window)
+- [x] Settlement grouping + settlement<->bank matching (derived daily settlements, amount+window match, UTR stamping, missing/unmatched/late exceptions, ADR 0008)
 - [x] Exceptions inbox API (list by rupees at stake, summary, detail + audit trail, lifecycle transitions, comments)
 - [ ] Exceptions inbox UI
 ## Weekend 2
