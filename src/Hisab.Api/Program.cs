@@ -87,6 +87,7 @@ app.MapExceptionEndpoints();
 app.MapDashboardEndpoints();
 app.MapAlertEndpoints();
 app.MapMatchEndpoints();
+app.MapDemoEndpoints();
 
 // Demo mode: seed the demo account on a fresh database so the UI
 // login works out of the box. Never enable outside a demo.

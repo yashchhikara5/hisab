@@ -121,6 +121,11 @@
     </header>
 
     <div id="view-overview">
+      <section class="card panel hidden" id="empty-banner" style="margin:0 0 16px;border-color:var(--brand);background:#f0fdfa">
+        <h3>No data yet</h3>
+        <p class="hint">Load the bundled demo dataset — 451 orders, Razorpay settlements and a bank statement with five planted exceptions — or upload your own CSVs below.</p>
+        <button onclick="loadDemo()">Load demo data</button>
+      </section>
       <div class="grid kpis" id="cards"></div>
       <div class="grid cols">
         <div class="card">
@@ -272,6 +277,7 @@ async function renderOverview() {
     card("At risk", inr(d.exceptions.openAmountPaise),
       `${d.exceptions.openCount} open exceptions` + (d.exceptions.oldestOpenAgeDays != null ? ` · oldest ${d.exceptions.oldestOpenAgeDays}d` : ""),
       d.exceptions.openCount ? "risk" : "good");
+  $("empty-banner").classList.toggle("hidden", d.orders.count > 0);
   const pct = Math.min(100, d.matching.matchedPercentByValue);
   $("donut").style.strokeDashoffset = (339.3 * (1 - pct / 100)).toFixed(1);
   $("donut-text").textContent = pct + "%";
@@ -388,6 +394,18 @@ async function upload() {
     const res = await api(`/api/workspaces/${workspaceId}/files`, { method: "POST", body: form });
     toast(res.duplicate ? "Already uploaded — hash dedupe kept the original."
                         : "Uploaded. The worker will process it; refresh in a few seconds.");
+  } catch (e) { toast(e.message); }
+}
+
+async function loadDemo() {
+  try {
+    await api(`/api/workspaces/${workspaceId}/demo/load`, { method: "POST" });
+    toast("Demo data loaded — worker is processing, refreshing…");
+    for (let i = 0; i < 10; i++) {
+      await new Promise(r => setTimeout(r, 3000));
+      await refresh();
+      if ($("empty-banner").classList.contains("hidden")) break;
+    }
   } catch (e) { toast(e.message); }
 }
 
