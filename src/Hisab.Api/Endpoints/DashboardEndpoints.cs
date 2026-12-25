@@ -31,8 +31,12 @@ public static class DashboardEndpoints
                     {
                         matchedPaymentCount = d.MatchedPaymentCount,
                         matchedValuePaise = d.MatchedValuePaise,
-                        matchedPercentByValue = d.GrossPaise == 0 ? 0m
-                            : Math.Round(100m * d.MatchedValuePaise / d.GrossPaise, 2)
+                        // Match items carry net value, so the denominator
+                        // is net captured (gross - fee - GST - TDS).
+                        matchedPercentByValue = d.GrossPaise - d.FeePaise - d.GstPaise - d.TdsPaise == 0
+                            ? 0m
+                            : Math.Round(100m * d.MatchedValuePaise
+                                / (d.GrossPaise - d.FeePaise - d.GstPaise - d.TdsPaise), 2)
                     },
                     settlements = new
                     {

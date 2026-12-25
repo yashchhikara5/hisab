@@ -28,7 +28,7 @@ checks = [
     ('payments.gstPaise', d['payments']['gstPaise'], 215829),
     ('payments.netPaise', d['payments']['netPaise'], 58430923),
     ('matching.matchedPaymentCount', d['matching']['matchedPaymentCount'], 450),
-    ('matching.matchedValuePaise', d['matching']['matchedValuePaise'], 59595000),
+    ('matching.matchedValuePaise', d['matching']['matchedValuePaise'], 58188396),
     ('matching.matchedPercentByValue', d['matching']['matchedPercentByValue'], 99.58),
     ('settlements.count', d['settlements']['count'], 30),
     ('settlements.settledCount', d['settlements']['settledCount'], 29),
