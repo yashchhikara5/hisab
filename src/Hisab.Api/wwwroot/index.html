@@ -3,107 +3,221 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hisab — Every rupee, accounted for.</title>
+<title>Hisab — Every rupee, accounted for</title>
 <style>
-  :root { --ink:#17202a; --muted:#66707a; --line:#e3e7ec; --accent:#0f766e; --risk:#b91c1c; }
-  * { box-sizing:border-box; }
-  body { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink);
-         margin:0; background:#f7f8fa; }
-  header { background:#fff; border-bottom:1px solid var(--line); padding:16px 24px;
-           display:flex; justify-content:space-between; align-items:baseline; }
-  h1 { font-size:22px; margin:0; } h1 span { color:var(--muted); font-weight:400; font-size:15px; }
-  main { max-width:1080px; margin:24px auto; padding:0 16px 48px; }
-  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px; }
-  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px; }
-  .card .label { color:var(--muted); font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
-  .card .value { font-size:26px; font-weight:650; margin:6px 0 2px; }
-  .card .sub { color:var(--muted); font-size:13px; }
-  .card.risk .value { color:var(--risk); }
-  section { background:#fff; border:1px solid var(--line); border-radius:12px;
-            padding:16px; margin-top:18px; }
-  h2 { font-size:16px; margin:0 0 12px; }
-  table { width:100%; border-collapse:collapse; font-size:14px; }
-  th,td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
-  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; }
-  td.amt { text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
-  .tag { background:#eef2f6; border-radius:999px; padding:2px 9px; font-size:12px; }
-  button { background:var(--accent); color:#fff; border:0; border-radius:8px;
-           padding:7px 13px; cursor:pointer; font-size:14px; }
-  button.ghost { background:#fff; color:var(--ink); border:1px solid var(--line);
-                 padding:4px 9px; font-size:13px; margin-left:4px; }
-  input,select { padding:8px 10px; border:1px solid var(--line); border-radius:8px; font-size:14px; }
-  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
-  #login { max-width:420px; margin:60px auto; }
-  #error { color:var(--risk); min-height:20px; font-size:14px; }
-  .hidden { display:none; }
+  :root{--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--bg:#f6f7f9;--card:#fff;--brand:#0f766e;--brand-soft:#ccfbf1;--risk:#b91c1c;--risk-soft:#fee2e2;--amber:#b45309;--amber-soft:#fef3c7;--radius:14px;--shadow:0 1px 2px rgba(15,23,42,.05),0 8px 24px -16px rgba(15,23,42,.18)}
+  *{box-sizing:border-box;margin:0}
+  body{font-family:Inter,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45}
+  .hidden{display:none!important}
+  button{font:inherit;cursor:pointer;border:0;border-radius:9px;padding:8px 14px;background:var(--brand);color:#fff;font-weight:600}
+  button:hover{filter:brightness(1.08)}
+  button.ghost{background:#fff;color:var(--ink);border:1px solid var(--line);padding:5px 10px;font-weight:500;font-size:13px}
+  button.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
+  input,select{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;width:100%}
+  input:focus,select:focus{outline:2px solid var(--brand-soft);border-color:var(--brand)}
+  label{display:block;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 5px}
+  #login{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(900px 500px at 20% -10%,#134e4a,transparent),radial-gradient(700px 420px at 110% 110%,rgba(15,118,110,.2),transparent),#0b1220}
+  .login-card{background:#fff;border-radius:20px;padding:40px;width:min(420px,100%);box-shadow:0 30px 60px -20px rgba(0,0,0,.5)}
+  .logo{display:flex;align-items:center;gap:12px}
+  .logo-mark{width:42px;height:42px;border-radius:12px;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:20px;font-weight:800}
+  .logo h1{font-size:26px;letter-spacing:-.02em}
+  .tagline{color:var(--muted);margin:6px 0 8px}
+  #login button{width:100%;padding:12px;margin-top:20px;font-size:15px}
+  #error{color:var(--risk);margin-top:12px;min-height:20px}
+  #app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+  aside{background:#0b1220;color:#cbd5e1;padding:22px 16px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh}
+  aside .logo{color:#fff;margin-bottom:26px;padding:0 6px}
+  aside .logo h1{font-size:21px}
+  .nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:#cbd5e1;background:none;width:100%;text-align:left;font-weight:500}
+  .nav:hover{background:#16213a;filter:none}
+  .nav.active{background:#134e4a;color:#fff}
+  .nav .dot{width:7px;height:7px;border-radius:50%;background:#475569}
+  .nav.active .dot{background:#2dd4bf}
+  aside .spacer{flex:1}
+  #who{font-size:12.5px;color:#94a3b8;padding:12px;border-top:1px solid #1e293b}
+  #who b{color:#e2e8f0;display:block;font-size:13px}
+  main{padding:28px 34px 60px;max-width:1240px;width:100%;margin:0 auto}
+  header.page{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+  header.page h2{font-size:24px;letter-spacing:-.02em}
+  header.page p{color:var(--muted);margin-top:3px}
+  .actions{display:flex;gap:9px;flex-wrap:wrap}
+  .grid{display:grid;gap:16px}
+  .kpis{grid-template-columns:repeat(auto-fit,minmax(205px,1fr))}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
+  .kpi .label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .kpi .value{font-size:29px;font-weight:800;letter-spacing:-.03em;margin:7px 0 3px;font-variant-numeric:tabular-nums}
+  .kpi .sub{color:var(--muted);font-size:13px}
+  .kpi.risk .value{color:var(--risk)}
+  .kpi.good .value{color:var(--brand)}
+  .cols{grid-template-columns:340px 1fr;margin-top:16px}
+  @media(max-width:900px){#app{grid-template-columns:1fr}aside{display:none}.cols{grid-template-columns:1fr}main{padding:20px}}
+  .card h3{font-size:15px;margin-bottom:4px}
+  .card .hint{color:var(--muted);font-size:13px;margin-bottom:14px}
+  .donut-wrap{display:flex;align-items:center;gap:18px}
+  .legend{font-size:13px;color:var(--muted);display:grid;gap:7px}
+  .legend b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .swatch{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
+  .flow{display:grid;gap:13px;margin-top:6px}
+  .flow-row{display:grid;grid-template-columns:150px 1fr 130px;gap:12px;align-items:center}
+  .flow-row .name{color:var(--muted);font-weight:600;font-size:13px}
+  .flow-row .amt{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+  .bar{height:12px;background:#eef2f7;border-radius:99px;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:99px;background:var(--brand);transition:width .6s ease}
+  .bar i.bank{background:#0ea5e9}.bar i.captured{background:#14b8a6}
+  section.panel{margin-top:16px}
+  table{width:100%;border-collapse:collapse}
+  th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--line)}
+  td{padding:12px;border-bottom:1px solid #f1f5f9;vertical-align:top}
+  tr:last-child td{border-bottom:0}
+  td.amt,th.amt{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+  .tag{display:inline-block;padding:2.5px 9px;border-radius:99px;font-size:12px;font-weight:700;background:var(--amber-soft);color:var(--amber);white-space:nowrap}
+  .tag.red{background:var(--risk-soft);color:var(--risk)}
+  .tag.green{background:var(--brand-soft);color:var(--brand)}
+  .tag.grey{background:#f1f5f9;color:var(--muted)}
+  .detail{color:var(--muted);font-size:13px;max-width:420px}
+  .empty{text-align:center;padding:38px 20px;color:var(--muted)}
+  .empty .big{font-size:34px;margin-bottom:8px}
+  .row-actions{white-space:nowrap;display:flex;gap:6px;justify-content:flex-end}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end}
+  .form-grid label{margin-top:0}
+  #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--ink);color:#fff;padding:12px 20px;border-radius:12px;box-shadow:0 16px 40px -12px rgba(0,0,0,.45);transition:transform .3s;z-index:50;max-width:min(560px,90vw);text-align:center}
+  #toast.show{transform:translateX(-50%) translateY(0)}
 </style>
 </head>
 <body>
-<header>
-  <h1>Hisab <span>हिसाब — every rupee, accounted for</span></h1>
-  <div id="who" class="hidden"><span id="email"></span>
-    <button class="ghost" onclick="logout()">Log out</button></div>
-</header>
-
-<main>
-  <section id="login">
-    <h2>Log in</h2>
-    <div class="row">
-      <input id="login-email" value="demo@hisab.local" size="24">
-      <input id="login-password" type="password" value="demo-password-123">
-      <button onclick="login()">Log in</button>
-    </div>
-    <p id="error"></p>
-    <p style="color:var(--muted);font-size:13px">Demo account prefilled. Run
-      <code>tools/demo-upload.sh</code> + the worker first for sample data.</p>
-  </section>
-
-  <div id="app" class="hidden">
-    <div class="cards" id="cards"></div>
-
-    <section>
-      <h2>Exceptions inbox — money at risk, largest first</h2>
-      <table>
-        <thead><tr><th>Type</th><th>Reference</th><th>Detail</th><th>Status</th>
-          <th style="text-align:right">At stake</th><th>Age</th><th></th></tr></thead>
-        <tbody id="exceptions"></tbody>
-      </table>
-      <p id="no-exceptions" class="hidden" style="color:var(--muted)">
-        Nothing open. Every rupee accounted for.</p>
-    </section>
-
-    <section>
-      <h2>Upload a file</h2>
-      <div class="row">
-        <select id="upload-type">
-          <option value="gateway_settlement">Gateway settlements (Razorpay)</option>
-          <option value="bank_statement">Bank statement</option>
-          <option value="orders">Orders</option>
-        </select>
-        <input type="file" id="upload-file" accept=".csv">
-        <button onclick="upload()">Upload</button>
-        <span id="upload-result" style="color:var(--muted);font-size:14px"></span>
-      </div>
-      <p style="color:var(--muted);font-size:13px">Re-uploading the same file is
-        safe — SHA-256 dedupe returns the original. Processing happens in the worker.</p>
-    </section>
+<div id="login">
+  <div class="login-card">
+    <div class="logo"><div class="logo-mark">हि</div><h1>Hisab</h1></div>
+    <p class="tagline">Every rupee, accounted for. Gateway settlements, bank credits and orders — matched, with every exception surfaced.</p>
+    <label for="login-email">Email</label>
+    <input id="login-email" value="demo@hisab.local" autocomplete="username">
+    <label for="login-password">Password</label>
+    <input id="login-password" type="password" value="demo-password-123" autocomplete="current-password">
+    <button onclick="login()">Sign in</button>
+    <div id="error"></div>
   </div>
-</main>
+</div>
+
+<div id="app" class="hidden">
+  <aside>
+    <div class="logo"><div class="logo-mark">हि</div><h1>Hisab</h1></div>
+    <button class="nav active" data-view="overview" onclick="showView('overview')"><span class="dot"></span>Overview</button>
+    <button class="nav" data-view="exceptions" onclick="showView('exceptions')"><span class="dot"></span>Exceptions</button>
+    <button class="nav" data-view="matches" onclick="showView('matches')"><span class="dot"></span>Matches</button>
+    <button class="nav" data-view="alerts" onclick="showView('alerts')"><span class="dot"></span>Alerts</button>
+    <div class="spacer"></div>
+    <div id="who"><b id="who-workspace"></b><span id="who-email"></span>
+      <div style="margin-top:10px"><button class="ghost" onclick="logout()">Sign out</button></div>
+    </div>
+  </aside>
+  <main>
+    <header class="page">
+      <div><h2 id="page-title">Overview</h2><p id="page-sub">Money in, money matched, money at risk.</p></div>
+      <div class="actions">
+        <button class="ghost" onclick="downloadCsv('exceptions')">Export exceptions</button>
+        <button class="ghost" onclick="downloadCsv('matches')">Export matches</button>
+        <button onclick="refresh()">Refresh</button>
+      </div>
+    </header>
+
+    <div id="view-overview">
+      <div class="grid kpis" id="cards"></div>
+      <div class="grid cols">
+        <div class="card">
+          <h3>Matched by value</h3>
+          <p class="hint">Share of net gateway value tied to an order.</p>
+          <div class="donut-wrap">
+            <svg width="132" height="132" viewBox="0 0 132 132">
+              <circle cx="66" cy="66" r="54" fill="none" stroke="#eef2f7" stroke-width="15"/>
+              <circle id="donut" cx="66" cy="66" r="54" fill="none" stroke="#0f766e" stroke-width="15" stroke-linecap="round" transform="rotate(-90 66 66)" stroke-dasharray="339.3" stroke-dashoffset="339.3"/>
+              <text id="donut-text" x="66" y="73" text-anchor="middle" font-size="21" font-weight="800" fill="#0f172a">–</text>
+            </svg>
+            <div class="legend" id="donut-legend"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Money flow</h3>
+          <p class="hint">From order placed to cash in the bank.</p>
+          <div class="flow" id="flow"></div>
+        </div>
+      </div>
+      <section class="card panel">
+        <h3>Upload a file</h3>
+        <p class="hint">Gateway settlement, bank statement or orders CSV. Identical files are deduplicated by SHA-256.</p>
+        <div class="form-grid">
+          <div><label for="upload-type">Source</label>
+            <select id="upload-type">
+              <option value="gateway_settlement">Gateway settlement (Razorpay)</option>
+              <option value="bank_statement">Bank statement</option>
+              <option value="orders">Orders</option>
+            </select></div>
+          <div><label for="upload-file">CSV file</label>
+            <input id="upload-file" type="file" accept=".csv"></div>
+          <button onclick="upload()">Upload</button>
+        </div>
+      </section>
+    </div>
+
+    <div id="view-exceptions" class="hidden">
+      <section class="card">
+        <h3>Exceptions inbox</h3>
+        <p class="hint">Money that needs a human decision, largest first.</p>
+        <div id="no-exceptions" class="empty hidden"><div class="big">✓</div>Nothing at risk. Every rupee is accounted for.</div>
+        <table id="exceptions-table"><thead><tr><th>Type</th><th>Reference</th><th>Detail</th><th>Status</th><th class="amt">At stake</th><th>Age</th><th></th></tr></thead>
+        <tbody id="exceptions"></tbody></table>
+      </section>
+      <section class="card panel">
+        <h3>Manual match</h3>
+        <p class="hint">Match a payment to an order yourself. It resolves the payment's open exceptions and survives reprocessing.</p>
+        <div class="form-grid">
+          <div><label for="mm-payment">Payment ref</label><input id="mm-payment" placeholder="pay_05000"></div>
+          <div><label for="mm-order">Order ref</label><input id="mm-order" placeholder="ord_05000"></div>
+          <button onclick="manualMatch()">Match</button>
+        </div>
+      </section>
+    </div>
+
+    <div id="view-matches" class="hidden">
+      <section class="card">
+        <h3>Matches</h3>
+        <p class="hint">Most recent first. Unmatching a system match records an exclusion so it is not recreated.</p>
+        <table><thead><tr><th>Left</th><th>Right</th><th>Rule</th><th>By</th><th class="amt">Amount</th><th></th></tr></thead>
+        <tbody id="matches"></tbody></table>
+      </section>
+    </div>
+
+    <div id="view-alerts" class="hidden">
+      <section class="card">
+        <h3>Alert deliveries</h3>
+        <p class="hint">Transactional-outbox webhook ledger. Dead deliveries can be replayed.</p>
+        <div id="no-alerts" class="empty hidden"><div class="big">🔕</div>No alerts yet. Exceptions above the threshold will appear here.</div>
+        <table id="alerts-table"><thead><tr><th>Exception</th><th>Reference</th><th class="amt">At stake</th><th>Status</th><th>Attempts</th><th>Delivered</th><th></th></tr></thead>
+        <tbody id="alerts"></tbody></table>
+      </section>
+    </div>
+  </main>
+</div>
+<div id="toast"></div>
 
 <script>
-let token = null, workspaceId = null;
-const inr = paise => "₹" + (paise / 100).toLocaleString("en-IN",
-  { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+let token = null, workspaceId = null, view = "overview";
 const $ = id => document.getElementById(id);
+const inr = paise => "₹" + (paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+
+function toast(msg) {
+  $("toast").textContent = msg;
+  $("toast").classList.add("show");
+  setTimeout(() => $("toast").classList.remove("show"), 3600);
+}
 
 async function api(path, options = {}) {
   const res = await fetch(path, { ...options, headers: {
     "Authorization": "Bearer " + token,
-    ...(options.body && !(options.body instanceof FormData)
-        ? { "Content-Type": "application/json" } : {}),
+    ...(options.body && !(options.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
     ...(options.headers || {}) } });
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.status);
-  return res.json();
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || ("HTTP " + res.status));
+  return res.status === 204 ? null : res.json();
 }
 
 async function login() {
@@ -111,80 +225,187 @@ async function login() {
   try {
     const res = await fetch("/api/auth/login", { method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: $("login-email").value,
-                             password: $("login-password").value }) });
+      body: JSON.stringify({ email: $("login-email").value, password: $("login-password").value }) });
     if (!res.ok) throw new Error("Login failed — check email/password, or run tools/demo-upload.sh first.");
     const data = await res.json();
     token = data.token; workspaceId = data.workspaces[0].id;
-    $("email").textContent = data.user.email + " · " + data.workspaces[0].name;
+    $("who-workspace").textContent = data.workspaces[0].name;
+    $("who-email").textContent = data.user.email;
     $("login").classList.add("hidden"); $("app").classList.remove("hidden");
-    $("who").classList.remove("hidden");
     await refresh();
   } catch (e) { $("error").textContent = e.message; }
 }
-
 function logout() { location.reload(); }
 
+const TITLES = {
+  overview: ["Overview", "Money in, money matched, money at risk."],
+  exceptions: ["Exceptions", "Decide what happens to money that did not match."],
+  matches: ["Matches", "Every payment and settlement tied to its counterpart."],
+  alerts: ["Alerts", "Webhook delivery ledger with dead-letter replay."]
+};
+function showView(v) {
+  view = v;
+  document.querySelectorAll(".nav").forEach(n => n.classList.toggle("active", n.dataset.view === v));
+  for (const name of Object.keys(TITLES)) $("view-" + name).classList.toggle("hidden", name !== v);
+  $("page-title").textContent = TITLES[v][0];
+  $("page-sub").textContent = TITLES[v][1];
+  refresh().catch(e => toast(e.message));
+}
+
 async function refresh() {
+  if (view === "overview") await renderOverview();
+  else if (view === "exceptions") await renderExceptions();
+  else if (view === "matches") await renderMatches();
+  else if (view === "alerts") await renderAlerts();
+}
+
+async function renderOverview() {
   const d = await api(`/api/workspaces/${workspaceId}/dashboard`);
-  const card = (label, value, sub, risk) =>
-    `<div class="card${risk ? " risk" : ""}"><div class="label">${label}</div>
-     <div class="value">${value}</div><div class="sub">${sub}</div></div>`;
+  const fees = d.payments.feePaise + d.payments.gstPaise + d.payments.tdsPaise;
+  const card = (label, value, sub, cls = "") =>
+    `<div class="card kpi ${cls}"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
   $("cards").innerHTML =
     card("Orders", inr(d.orders.valuePaise), d.orders.count + " orders") +
-    card("Gateway captured", inr(d.payments.grossPaise),
-      `${d.payments.capturedCount} payments · fees ${inr(d.payments.feePaise + d.payments.gstPaise + d.payments.tdsPaise)} incl. GST/TDS`) +
-    card("Matched", d.matching.matchedPercentByValue + "%",
-      `${d.matching.matchedPaymentCount} payments · ${inr(d.matching.matchedValuePaise)} by value`) +
-    card("Landed in bank", inr(d.settlements.settledAmountPaise),
-      `${d.settlements.settledCount}/${d.settlements.count} settlements settled`) +
+    card("Gateway captured", inr(d.payments.grossPaise), `${d.payments.capturedCount} payments · fees ${inr(fees)} incl. GST/TDS`) +
+    card("Matched", d.matching.matchedPercentByValue + "%", `${d.matching.matchedPaymentCount} payments · ${inr(d.matching.matchedValuePaise)}`, "good") +
+    card("Landed in bank", inr(d.settlements.settledAmountPaise), `${d.settlements.settledCount}/${d.settlements.count} settlements settled`) +
     card("At risk", inr(d.exceptions.openAmountPaise),
-      `${d.exceptions.openCount} open exceptions` +
-      (d.exceptions.oldestOpenAgeDays != null ? ` · oldest ${d.exceptions.oldestOpenAgeDays}d` : ""), true);
+      `${d.exceptions.openCount} open exceptions` + (d.exceptions.oldestOpenAgeDays != null ? ` · oldest ${d.exceptions.oldestOpenAgeDays}d` : ""),
+      d.exceptions.openCount ? "risk" : "good");
+  const pct = Math.min(100, d.matching.matchedPercentByValue);
+  $("donut").style.strokeDashoffset = (339.3 * (1 - pct / 100)).toFixed(1);
+  $("donut-text").textContent = pct + "%";
+  $("donut-legend").innerHTML =
+    `<span><span class="swatch" style="background:#0f766e"></span>Matched <b>${inr(d.matching.matchedValuePaise)}</b></span>
+     <span><span class="swatch" style="background:#e2e8f0"></span>Net gateway value <b>${inr(d.payments.netPaise)}</b></span>
+     <span>Files processed <b>${d.files.processedCount}</b></span>`;
+  const max = Math.max(d.orders.valuePaise, 1);
+  const row = (name, paise, cls = "") =>
+    `<div class="flow-row"><span class="name">${name}</span><div class="bar"><i class="${cls}" style="width:${(100 * paise / max).toFixed(1)}%"></i></div><span class="amt">${inr(paise)}</span></div>`;
+  $("flow").innerHTML =
+    row("Orders placed", d.orders.valuePaise) +
+    row("Gateway captured", d.payments.grossPaise, "captured") +
+    row("Net after fees", d.payments.netPaise, "captured") +
+    row("Matched to orders", d.matching.matchedValuePaise) +
+    row("Landed in bank", d.settlements.settledAmountPaise, "bank");
+}
 
-  const inbox = await api(`/api/workspaces/${workspaceId}/exceptions?status=open&limit=100`);
-  const investigating = await api(
-    `/api/workspaces/${workspaceId}/exceptions?status=investigating&limit=100`);
-  const items = [...inbox.items, ...investigating.items]
-    .sort((a, b) => b.amountAtStakePaise - a.amountAtStakePaise);
+const TAG = { duplicate:"red", missing_settlement:"red", unmatched_credit:"red", orphan_refund:"", fee_drift:"grey" };
+async function renderExceptions() {
+  const [open, investigating] = await Promise.all([
+    api(`/api/workspaces/${workspaceId}/exceptions?status=open&limit=100`),
+    api(`/api/workspaces/${workspaceId}/exceptions?status=investigating&limit=100`)]);
+  const items = [...open.items, ...investigating.items].sort((a, b) => b.amountAtStakePaise - a.amountAtStakePaise);
   $("no-exceptions").classList.toggle("hidden", items.length > 0);
+  $("exceptions-table").classList.toggle("hidden", items.length === 0);
   $("exceptions").innerHTML = items.map(e => `<tr>
-    <td><span class="tag">${e.type}</span></td><td>${e.relatedRef ?? ""}</td>
-    <td>${e.detail ?? ""}</td><td>${e.status}</td>
+    <td><span class="tag ${TAG[e.type] || ""}">${esc(e.type.replaceAll("_", " "))}</span></td>
+    <td><b>${esc(e.relatedRef)}</b></td>
+    <td class="detail">${esc(e.detail)}</td>
+    <td><span class="tag ${e.status === "open" ? "red" : ""}">${esc(e.status)}</span></td>
     <td class="amt">${inr(e.amountAtStakePaise)}</td><td>${e.ageDays}d</td>
-    <td style="white-space:nowrap">
-      ${e.status === "open"
-        ? `<button class="ghost" onclick="transition('${e.id}','investigating')">Investigate</button>` : ""}
+    <td><div class="row-actions">
+      ${e.status === "open" ? `<button class="ghost" onclick="transition('${e.id}','investigating')">Investigate</button>` : ""}
       <button class="ghost" onclick="transition('${e.id}','resolved')">Resolve</button>
       <button class="ghost" onclick="transition('${e.id}','written_off')">Write off</button>
-    </td></tr>`).join("");
+    </div></td></tr>`).join("");
 }
 
 async function transition(id, status) {
   let note = null;
   if (status !== "investigating") {
-    note = prompt(status === "written_off"
-      ? "Reason for writing off (required):" : "Resolution note:");
+    note = prompt(status === "written_off" ? "Reason for writing off (required):" : "Resolution note:");
     if (status === "written_off" && !note) return;
   }
-  await api(`/api/workspaces/${workspaceId}/exceptions/${id}`,
-    { method: "PATCH", body: JSON.stringify({ status, note }) });
-  await refresh();
+  try {
+    await api(`/api/workspaces/${workspaceId}/exceptions/${id}`, { method: "PATCH", body: JSON.stringify({ status, note }) });
+    toast("Exception " + status.replaceAll("_", " ") + ".");
+    await refresh();
+  } catch (e) { toast(e.message); }
+}
+
+async function manualMatch() {
+  try {
+    await api(`/api/workspaces/${workspaceId}/matches`, { method: "POST",
+      body: JSON.stringify({ paymentRef: $("mm-payment").value.trim(), orderRef: $("mm-order").value.trim(), note: "Matched from dashboard." }) });
+    toast("Matched " + $("mm-payment").value + " → " + $("mm-order").value + ".");
+    $("mm-payment").value = ""; $("mm-order").value = "";
+    await refresh();
+  } catch (e) { toast(e.message); }
+}
+
+async function renderMatches() {
+  const data = await api(`/api/workspaces/${workspaceId}/matches?limit=100`);
+  $("matches").innerHTML = data.items.map(m => `<tr>
+    <td><span class="tag grey">${esc(m.left.type)}</span> <b>${esc(m.left.ref)}</b></td>
+    <td><span class="tag grey">${esc(m.right.type)}</span> <b>${esc(m.right.ref)}</b></td>
+    <td>${esc(m.rule)}</td>
+    <td>${m.createdBy === "system" ? "system" : esc(m.createdBy)}</td>
+    <td class="amt">${inr(m.amountPaise)}</td>
+    <td><div class="row-actions"><button class="ghost" onclick="unmatch('${m.id}')">Unmatch</button></div></td></tr>`).join("");
+}
+
+async function unmatch(id) {
+  if (!confirm("Unmatch this pair? System matches will not be recreated.")) return;
+  try {
+    await api(`/api/workspaces/${workspaceId}/matches/${id}`, { method: "DELETE" });
+    toast("Unmatched.");
+    await refresh();
+  } catch (e) { toast(e.message); }
+}
+
+async function renderAlerts() {
+  const data = await api(`/api/workspaces/${workspaceId}/alerts?limit=100`);
+  $("no-alerts").classList.toggle("hidden", data.items.length > 0);
+  $("alerts-table").classList.toggle("hidden", data.items.length === 0);
+  const cls = s => s === "delivered" ? "green" : s === "dead" ? "red" : "";
+  $("alerts").innerHTML = data.items.map(a => `<tr>
+    <td><span class="tag ${TAG[a.payload.type] || ""}">${esc((a.payload.type || "").replaceAll("_", " "))}</span></td>
+    <td><b>${esc(a.payload.relatedRef)}</b></td>
+    <td class="amt">${inr(a.payload.amountAtStakePaise || 0)}</td>
+    <td><span class="tag ${cls(a.status)}">${esc(a.status)}</span></td>
+    <td>${a.attempts}</td>
+    <td>${a.deliveredAt ? new Date(a.deliveredAt).toLocaleString("en-IN") : "—"}</td>
+    <td><div class="row-actions">${a.status === "dead" ? `<button class="ghost" onclick="replay('${a.deliveryId}')">Replay</button>` : ""}</div></td></tr>`).join("");
+}
+
+async function replay(id) {
+  try {
+    await api(`/api/workspaces/${workspaceId}/alerts/${id}/replay`, { method: "POST" });
+    toast("Replay queued — the worker will redeliver.");
+    await refresh();
+  } catch (e) { toast(e.message); }
 }
 
 async function upload() {
   const file = $("upload-file").files[0];
-  if (!file) { $("upload-result").textContent = "Pick a CSV first."; return; }
+  if (!file) { toast("Pick a CSV first."); return; }
   const form = new FormData();
   form.append("file", file);
   form.append("sourceType", $("upload-type").value);
   if ($("upload-type").value === "gateway_settlement") form.append("gateway", "razorpay");
-  const res = await api(`/api/workspaces/${workspaceId}/files`,
-    { method: "POST", body: form });
-  $("upload-result").textContent = res.duplicate
-    ? "Already uploaded (hash dedupe) — original kept."
-    : "Uploaded. Run the worker to process it, then refresh.";
+  try {
+    const res = await api(`/api/workspaces/${workspaceId}/files`, { method: "POST", body: form });
+    toast(res.duplicate ? "Already uploaded — hash dedupe kept the original."
+                        : "Uploaded. The worker will process it; refresh in a few seconds.");
+  } catch (e) { toast(e.message); }
 }
+
+async function downloadCsv(kind) {
+  try {
+    const res = await fetch(`/api/workspaces/${workspaceId}/export/${kind}.csv`,
+      { headers: { "Authorization": "Bearer " + token } });
+    if (!res.ok) throw new Error("Export failed: HTTP " + res.status);
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url; a.download = "hisab-" + kind + ".csv"; a.click();
+    URL.revokeObjectURL(url);
+  } catch (e) { toast(e.message); }
+}
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !$("login").classList.contains("hidden")) login();
+});
 </script>
 </body>
 </html>
