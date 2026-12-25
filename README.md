@@ -131,9 +131,18 @@ login (demo account prefilled), dashboard cards, exceptions inbox
 with lifecycle actions, and file upload. Acceptance check:
 `bash tools/verify-dashboard.sh`.
 
+## Alerts
+Newly detected exceptions at/above a threshold (default ₹1,000,
+`Alerts:MinAmountPaise`) write an `exception.detected` outbox event in
+the same transaction as the exception. The worker relays events to
+`Alerts:WebhookUrl` at-least-once with `Idempotency-Key` = event id,
+exponential backoff, and dead-lettering after `Alerts:MaxAttempts`.
+Ledger + replay: `GET /api/workspaces/{id}/alerts`,
+`POST /api/workspaces/{id}/alerts/{deliveryId}/replay`.
+Acceptance check: `bash tools/verify-alerts.sh`.
+
 ## Status
-Weekend 1 backend complete; dashboard + UI in. Next: outbox alerts,
-manual match/unmatch, export, demo deploy — see `docs/ROADMAP.md`.
+Weekend 1 backend complete; dashboard + UI in. Next: manual match/unmatch, export, demo deploy — see `docs/ROADMAP.md`.
 Benchmark + chaos tooling: `tools/benchmark.sh`, `tools/chaos.sh`,
 results in `docs/BENCHMARKS.md`. Headlines (MacBook Air, local Docker
 Postgres, 2026-12-25): 10k rows end-to-end in 10.6s (baseline 20.8s);

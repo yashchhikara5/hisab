@@ -13,7 +13,7 @@
 - [x] Exceptions inbox UI (served by the API, no build step)
 ## Weekend 2
 - [x] Dashboard API + UI (matched % by value, at-risk total/age, fee/GST/TDS totals)
-- [ ] Outbox alerts + delivery ledger + DLQ replay
+- [x] Outbox alerts + delivery ledger + DLQ replay (webhook, backoff, idempotency key, replay API)
 - [ ] Manual match/unmatch + audit trail
 - [ ] CSV/Excel export, Helm chart, demo deployment
 - [x] Benchmarks (10k/100k) + chaos tests (kill -9, dual workers, re-upload) — results in docs/BENCHMARKS.md; 1M run optional

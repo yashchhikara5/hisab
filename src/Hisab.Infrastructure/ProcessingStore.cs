@@ -16,7 +16,8 @@ public sealed record SettlementBankMatchRow(Guid SettlementId, Guid CreditId,
 /// Worker-side persistence: claiming files, idempotent upserts of parsed
 /// rows, and recomputing matches/exceptions. Every write is safe to replay —
 /// a worker killed mid-file can be retried without double-counting.
-public sealed class ProcessingStore(string connectionString)
+public sealed class ProcessingStore(string connectionString,
+    long alertThresholdPaise = AlertPolicy.DefaultThresholdPaise)
 {
     static ProcessingStore() => DapperSetup.Ensure();
 
@@ -203,18 +204,60 @@ public sealed class ProcessingStore(string connectionString)
     {
         if (duplicates.Count == 0) return;
         await using var conn = Open();
-        await conn.ExecuteAsync(new CommandDefinition("""
+        await conn.OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+        var inserted = await conn.QueryAsync<ExceptionUpsertRow>(new CommandDefinition("""
             INSERT INTO exceptions
                 (workspace_id, type, amount_at_stake_paise, related_ref, detail, dedupe_key)
-            VALUES (@workspaceId, 'duplicate', @AmountPaise, @RelatedRef, @Detail, @DedupeKey)
+            SELECT @workspaceId, 'duplicate', t.amount_paise, t.related_ref, t.detail, t.dedupe_key
+            FROM unnest(@AmountsPaise, @RelatedRefs, @Details, @DedupeKeys)
+                AS t(amount_paise, related_ref, detail, dedupe_key)
             ON CONFLICT (workspace_id, dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING
+            RETURNING id AS Id, true AS Inserted, detail AS Detail,
+                      type AS Type, related_ref AS RelatedRef,
+                      amount_at_stake_paise AS AmountPaise
             """,
-            duplicates.Select(p => new
+            new
             {
-                workspaceId, AmountPaise = p.Gross.Paise, RelatedRef = p.GatewayPaymentId,
-                Detail = $"Duplicate {p.Gateway} payment in uploaded file; counted once.",
-                DedupeKey = ExceptionTypes.IngestDuplicateKey(p.Gateway, p.GatewayPaymentId)
-            }), cancellationToken: ct));
+                workspaceId,
+                AmountsPaise = duplicates.Select(d => d.Gross.Paise).ToArray(),
+                RelatedRefs = duplicates.Select(d => d.GatewayPaymentId).ToArray(),
+                Details = duplicates.Select(d =>
+                    $"Duplicate {d.Gateway} payment in uploaded file; counted once.").ToArray(),
+                DedupeKeys = duplicates.Select(d =>
+                    ExceptionTypes.IngestDuplicateKey(d.Gateway, d.GatewayPaymentId)).ToArray()
+            }, tx, cancellationToken: ct));
+        await EnqueueAlertsAsync(conn, tx, workspaceId, inserted
+            .Select(r => (r.Id, r.Type, r.RelatedRef, r.AmountPaise, r.Detail)).ToList(), ct);
+        await tx.CommitAsync(ct);
+    }
+
+    /// Transactional outbox: alert events for newly detected exceptions
+    /// at/above the threshold, written in the same transaction as the
+    /// exception itself — no alert lost to a crash after commit.
+    private async Task EnqueueAlertsAsync(
+        NpgsqlConnection conn, NpgsqlTransaction tx, Guid workspaceId,
+        IReadOnlyList<(Guid Id, string Type, string? RelatedRef, long AmountPaise, string Detail)> detected,
+        CancellationToken ct)
+    {
+        var alertable = detected
+            .Where(d => AlertPolicy.ShouldAlert(d.AmountPaise, alertThresholdPaise)).ToList();
+        if (alertable.Count == 0) return;
+        await conn.ExecuteAsync(new CommandDefinition("""
+            INSERT INTO outbox_events (workspace_id, type, payload)
+            SELECT @workspaceId, 'exception.detected', t.payload::jsonb
+            FROM unnest(@Payloads) AS t(payload)
+            """,
+            new
+            {
+                workspaceId,
+                Payloads = alertable.Select(d => JsonSerializer.Serialize(new
+                {
+                    exceptionId = d.Id, type = d.Type, relatedRef = d.RelatedRef,
+                    amountAtStakePaise = d.AmountPaise,
+                    amountAtStakeRupees = d.AmountPaise / 100m, detail = d.Detail
+                })).ToArray()
+            }, tx, cancellationToken: ct));
     }
 
     public async Task<GatewayConfig> GetGatewayConfigAsync(
@@ -429,7 +472,9 @@ public sealed class ProcessingStore(string connectionString)
                 ON CONFLICT (workspace_id, dedupe_key) WHERE dedupe_key IS NOT NULL
                 DO UPDATE SET amount_at_stake_paise = EXCLUDED.amount_at_stake_paise,
                               detail = EXCLUDED.detail
-                RETURNING id AS Id, (xmax = 0) AS Inserted, detail AS Detail
+                RETURNING id AS Id, (xmax = 0) AS Inserted, detail AS Detail,
+                      type AS Type, related_ref AS RelatedRef,
+                      amount_at_stake_paise AS AmountPaise
                 """,
                 new
                 {
@@ -441,6 +486,8 @@ public sealed class ProcessingStore(string connectionString)
                     DedupeKeys = exceptions.Select(ExceptionTypes.MatchDedupeKey).ToArray()
                 }, tx, cancellationToken: ct));
             var inserted = upserted.Where(r => r.Inserted).ToList();
+            await EnqueueAlertsAsync(conn, tx, workspaceId, inserted
+                .Select(r => (r.Id, r.Type, r.RelatedRef, r.AmountPaise, r.Detail)).ToList(), ct);
             if (inserted.Count > 0)
             {
                 await conn.ExecuteAsync(new CommandDefinition("""
@@ -481,5 +528,6 @@ public sealed class ProcessingStore(string connectionString)
         await tx.CommitAsync(ct);
     }
 
-    private sealed record ExceptionUpsertRow(Guid Id, bool Inserted, string Detail);
+    private sealed record ExceptionUpsertRow(Guid Id, bool Inserted, string Detail,
+        string Type, string? RelatedRef, long AmountPaise);
 }

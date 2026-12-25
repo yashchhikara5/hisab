@@ -11,7 +11,18 @@ var connectionString = builder.Configuration.GetConnectionString("Postgres")
 var storagePath = StoragePath.Resolve(
     builder.Configuration["Storage:LocalPath"], builder.Environment.ContentRootPath);
 
-builder.Services.AddSingleton(new ProcessingStore(connectionString));
+var alertThreshold = builder.Configuration.GetValue(
+    "Alerts:MinAmountPaise", Hisab.Domain.AlertPolicy.DefaultThresholdPaise);
+builder.Services.AddSingleton(new ProcessingStore(connectionString, alertThreshold));
+builder.Services.AddSingleton(new AlertStore(connectionString));
+builder.Services.AddSingleton(sp => new OutboxRelay(
+    sp.GetRequiredService<AlertStore>(),
+    new HttpClient { Timeout = TimeSpan.FromSeconds(10) },
+    builder.Configuration["Alerts:WebhookUrl"],
+    sp.GetRequiredService<ILogger<OutboxRelay>>(),
+    builder.Configuration.GetValue("Alerts:MaxAttempts", Hisab.Domain.AlertPolicy.DefaultMaxAttempts),
+    builder.Configuration.GetValue("Alerts:RetryBaseSeconds", 30)));
+builder.Services.AddHostedService<AlertRelayWorker>();
 builder.Services.AddSingleton<ILeaseLock>(_ => new PostgresLeaseLock(connectionString));
 builder.Services.AddSingleton<IFileStorage>(_ => new LocalFileStorage(storagePath));
 builder.Services.AddSingleton(sp => new FileProcessor(
@@ -70,6 +81,24 @@ public sealed class ProcessingWorker(
                 logger.LogError(ex, "Worker poll failed; retrying in {PollSeconds}s", pollSeconds);
                 await Task.Delay(TimeSpan.FromSeconds(pollSeconds), stoppingToken);
             }
+        }
+    }
+}
+
+
+/// Polls the outbox and relays alert webhooks with backoff + DLQ.
+/// No webhook configured = alerts accumulate safely in the outbox.
+public sealed class AlertRelayWorker(
+    OutboxRelay relay, ILogger<AlertRelayWorker> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try { await relay.RelayOnceAsync(stoppingToken); }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
+            catch (Exception ex) { logger.LogError(ex, "Alert relay poll failed"); }
+            await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
         }
     }
 }
