@@ -135,4 +135,8 @@ with lifecycle actions, and file upload. Acceptance check:
 Weekend 1 backend complete; dashboard + UI in. Next: outbox alerts,
 manual match/unmatch, export, demo deploy — see `docs/ROADMAP.md`.
 Benchmark + chaos tooling: `tools/benchmark.sh`, `tools/chaos.sh`,
-results in `docs/BENCHMARKS.md`.
+results in `docs/BENCHMARKS.md`. Headlines (MacBook Air, local Docker
+Postgres, 2026-12-25): 10k rows end-to-end in 10.6s (baseline 20.8s);
+100k rows exact counts with ~85s phase time; worker killed with
+SIGKILL mid-file at 100k rows converges to identical state on
+restart; two concurrent workers and identical re-uploads are no-ops.

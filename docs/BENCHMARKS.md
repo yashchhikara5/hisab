@@ -30,4 +30,6 @@ No projected or extrapolated figures._
 
 | Date | Scenario | Rows | Result |
 |---|---|---|---|
-| _pending first run_ | kill -9 + restart / dual workers / re-upload | | |
+| 2026-12-25 | kill -9 worker mid-processing (orders + settlements in flight), restart | 100,000 | **Pass** — payment_matches=100000, payments=100000, open_exceptions=0 |
+| 2026-12-25 | two workers concurrently | 100,000 | **Pass** — identical final state |
+| 2026-12-25 | re-upload identical files | 100,000 | **Pass** — source_files=3 (hash dedupe no-op) |

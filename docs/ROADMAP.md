@@ -16,6 +16,6 @@
 - [ ] Outbox alerts + delivery ledger + DLQ replay
 - [ ] Manual match/unmatch + audit trail
 - [ ] CSV/Excel export, Helm chart, demo deployment
-- [ ] Benchmarks (10k/100k/1M lines) + chaos tests — tooling in (tools/benchmark.sh, tools/chaos.sh, docs/BENCHMARKS.md), results pending runs
+- [x] Benchmarks (10k/100k) + chaos tests (kill -9, dual workers, re-upload) — results in docs/BENCHMARKS.md; 1M run optional
 ## Later
 Gateway API sync (Razorpay first), Tally/Zoho export, Slack alerts, multi-currency.
