@@ -62,7 +62,7 @@ docker compose exec -T postgres psql -U hisab -d hisab -c "
   DELETE FROM exceptions WHERE workspace_id = '$WS' AND type = 'unmatched_credit';
   UPDATE source_files SET status = 'uploaded'
   WHERE workspace_id = '$WS' AND source_type = 'bank_statement';" > /dev/null
-Alerts__WebhookUrl=http://127.0.0.1:5099/hook Alerts__MaxAttempts=3 Alerts__RetryBaseSeconds=1 \
+Alerts__WebhookUrl=http://127.0.0.1:5099/hook Alerts__MaxAttempts=5 Alerts__RetryBaseSeconds=2 \
   dotnet run --project src/Hisab.Worker > /tmp/hisab-alert-worker2.log 2>&1 &
 WPID=$!
 for _ in $(seq 1 40); do
@@ -78,6 +78,7 @@ import sys, json
 print([a['deliveryId'] for a in json.load(sys.stdin)['items'] if a['status'] == 'dead'][0])")
 python3 tools/webhook-receiver.py 5099 "$LOG" > /tmp/hisab-receiver.log 2>&1 &
 RPID=$!
+sleep 2
 curl -s -X POST "$API/api/workspaces/$WS/alerts/$DELIVERY/replay" -H "$AUTH"; echo
 for _ in $(seq 1 20); do
   ST=$(curl -s "$API/api/workspaces/$WS/alerts" -H "$AUTH" | python3 -c "

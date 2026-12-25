@@ -256,7 +256,9 @@ public sealed class FileProcessor(
                 (row.Credit.Utr is null ? "" : $" (UTR {row.Credit.Utr})") +
                 " matches no settlement.",
                 row.Credit.Utr ?? credit.Ref,
-                ExceptionTypes.UnmatchedCreditKey(credit.Ref)));
+                // Stable identity: UTR survives bank-file reprocessing,
+                // the credit row id does not.
+                ExceptionTypes.UnmatchedCreditKey(row.Credit.Utr ?? credit.Ref)));
         }
 
         await store.PersistMatchingRunAsync(
