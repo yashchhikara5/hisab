@@ -398,15 +398,27 @@ public sealed class ProcessingStore(string connectionString)
             }
         }
 
+        // Stale open system exceptions (problem no longer exists) are
+        // cleared — but never one a human has touched, and its system
+        // audit events go first (FK). E.g. an unmatched_credit whose
+        // bank credit row was replaced by reprocessing.
         var currentKeys = exceptions.Select(ExceptionTypes.MatchDedupeKey).ToArray();
-        await conn.ExecuteAsync(new CommandDefinition("""
-            DELETE FROM exceptions
-            WHERE workspace_id = @workspaceId AND status = 'open'
+        const string staleWhere = """
+            workspace_id = @workspaceId AND status = 'open'
               AND (dedupe_key LIKE 'system:match:%'
                    OR dedupe_key LIKE 'system:settlement:%'
                    OR dedupe_key LIKE 'system:bank:%')
               AND dedupe_key <> ALL(@currentKeys)
-            """, new { workspaceId, currentKeys }, tx, cancellationToken: ct));
+              AND NOT EXISTS (SELECT 1 FROM exception_events e
+                              WHERE e.exception_id = exceptions.id AND e.actor <> 'system')
+            """;
+        await conn.ExecuteAsync(new CommandDefinition(
+            "DELETE FROM exception_events WHERE exception_id IN " +
+            $"(SELECT id FROM exceptions WHERE {staleWhere})",
+            new { workspaceId, currentKeys }, tx, cancellationToken: ct));
+        await conn.ExecuteAsync(new CommandDefinition(
+            $"DELETE FROM exceptions WHERE {staleWhere}",
+            new { workspaceId, currentKeys }, tx, cancellationToken: ct));
 
         await tx.CommitAsync(ct);
     }

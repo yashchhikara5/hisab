@@ -38,7 +38,7 @@ echo "== worker (expect: 450 payment matches, 29 settlement matches, 4 exception
 dotnet run --project src/Hisab.Worker > /tmp/hisab-worker.log 2>&1 &
 WPID=$!
 for _ in $(seq 1 30); do
-  grep -q "settlement matches" /tmp/hisab-worker.log && break
+  grep -qE "settlement matches|Processing failed" /tmp/hisab-worker.log && break
   sleep 2
 done
 kill $WPID 2>/dev/null || true
