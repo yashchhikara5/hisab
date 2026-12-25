@@ -48,8 +48,10 @@ public static class SettlementMatching
             .OrderBy(g => g.CapturedDate)
             .ToList();
 
-    /// Greedy by expected date: each settlement claims the closest-dated
-    /// unmatched credit of exactly the same amount inside the window.
+    /// Closest-pair-first: every (settlement, credit) pair of exactly the
+    /// same amount inside the window is ranked by date distance, and
+    /// pairs claim in that order — an exact-date fit beats an earlier
+    /// settlement that merely tolerates the credit.
     /// A settlement is only "missing" once bank data covers its expected
     /// date; a credit is only "unmatched" once settlement data covers
     /// its credited date — otherwise the other file simply hasn't
@@ -66,28 +68,32 @@ public static class SettlementMatching
         var settlementHorizon = settlements.Count == 0
             ? (DateOnly?)null : settlements.Max(s => s.ExpectedDate);
 
-        foreach (var settlement in settlements.OrderBy(s => s.ExpectedDate))
-        {
-            var credit = remaining
+        var pairs = settlements
+            .SelectMany(settlement => remaining
                 .Where(c => c.AmountPaise == settlement.AmountPaise
                             && c.CreditedDate >= settlement.ExpectedDate.AddDays(-WindowBeforeDays)
                             && c.CreditedDate <= settlement.ExpectedDate.AddDays(WindowAfterDays))
-                .OrderBy(c => Math.Abs(c.CreditedDate.DayNumber - settlement.ExpectedDate.DayNumber))
-                .ThenBy(c => c.CreditedDate)
-                .FirstOrDefault();
+                .Select(c => (Settlement: settlement, Credit: c,
+                    Distance: Math.Abs(c.CreditedDate.DayNumber - settlement.ExpectedDate.DayNumber))))
+            .OrderBy(p => p.Distance)
+            .ThenBy(p => p.Settlement.ExpectedDate)
+            .ThenBy(p => p.Credit.CreditedDate);
 
-            if (credit is not null)
-            {
-                remaining.Remove(credit);
-                matches.Add(new SettlementBankMatch(
-                    settlement.Ref, credit.Ref, settlement.AmountPaise,
-                    Late: credit.CreditedDate > settlement.ExpectedDate.AddDays(LateGraceDays)));
-            }
-            else if (bankHorizon is not null && settlement.ExpectedDate <= bankHorizon)
-            {
-                missing.Add(settlement);
-            }
+        var claimedSettlements = new HashSet<string>();
+        foreach (var (settlement, credit, _) in pairs)
+        {
+            if (claimedSettlements.Contains(settlement.Ref) || !remaining.Contains(credit))
+                continue;
+            claimedSettlements.Add(settlement.Ref);
+            remaining.Remove(credit);
+            matches.Add(new SettlementBankMatch(
+                settlement.Ref, credit.Ref, settlement.AmountPaise,
+                Late: credit.CreditedDate > settlement.ExpectedDate.AddDays(LateGraceDays)));
         }
+
+        missing.AddRange(settlements.Where(s =>
+            !claimedSettlements.Contains(s.Ref)
+            && bankHorizon is not null && s.ExpectedDate <= bankHorizon));
 
         var unmatched = settlementHorizon is null
             ? new List<BankCreditCandidate>()
