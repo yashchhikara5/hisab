@@ -84,8 +84,4 @@ app.MapFileEndpoints();
 app.MapExceptionEndpoints();
 app.MapDashboardEndpoints();
 
-// Demo UI (no build step): login, dashboard cards, exceptions inbox, upload.
-app.UseDefaultFiles();
-app.UseStaticFiles();
-
 app.Run();
